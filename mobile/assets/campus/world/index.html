@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#122728">
+<title>深理工 · 光明漫游 | SUAT Campus 96.2</title>
+<link rel="stylesheet" href="./styles.css"><script defer src="./app.js"></script><script defer src="./bridge.js"></script>
+</head>
+<body data-mode="tour">
+<main aria-label="深圳理工大学主校区三维漫游">
+<canvas id="viewport" tabindex="0" aria-label="校园实景模型。按 V 切换漫游视角，拖动转向，按 H 隐藏控制栏"></canvas>
+<div id="building-titles" class="hud" hidden aria-hidden="true"></div>
+<div id="loading" role="status" aria-live="polite">
+  <div class="opening">
+    <svg class="arrival" viewBox="0 0 480 200" aria-hidden="true">
+      <defs>
+        <linearGradient id="dawn-disc" x2="0" y2="1"><stop stop-color="#ffe2a0"/><stop offset="1" stop-color="#ee985c"/></linearGradient>
+        <pattern id="tower-grid" width="7" height="6.5" patternUnits="userSpaceOnUse"><path stroke="#94baba" d="M0 0V6.5M0 0H7" stroke-width="1"/></pattern>
+        <g id="first-ridge">
+          <path fill="#316568" d="M0 158Q52 155 98 128L150 108L178 119L193 111L242 135L296 114L322 98L387 132L465 158Z"/>
+          <path fill="#235356" d="M19 158L112 147L152 129L198 143L225 136L276 146L345 115L369 119L432 151L470 158Z"/>
+          <path fill="#143637" d="M51 158L102 151L140 151V130H222V154L252 148L264 139V54L283 37H351V143L401 149L428 158Z"/>
+          <path fill="url(#tower-grid)" d="M264 141V54L283 37H351V143Z"/>
+          <g stroke="#f1e4b4" stroke-width="1.4" fill="none"><path d="M264 142V54L283 37H351V143M283 37V140M264 67L283 51H351M264 102L283 92H351M275 57V47M285 51V37M297 51V37M309 51V37M321 51V37"/>
+          <path d="M119 154L133 130H224V140L192 154ZM140 148L145 140H206M258 154V138H326L393 147V155M319 138L340 116H348V141" stroke="#9bcbc0"/>
+          <path d="M200 67l7 1.4 5-3m-34 13 9 1.1 4-3.2m7 10 5 1 5-3"/></g>
+        </g>
+      </defs>
+      <circle cx="220" cy="105" r="54" fill="url(#dawn-disc)"/>
+      <use href="#first-ridge"/>
+      <path d="M32 159H448M170 165H337M237 173H299M131 176H199M300 184H342M216 191H282" stroke="#99ccbe" stroke-width="1.4" fill="none"/>
+    </svg>
+    <div class="arrive-title">光明漫游</div>
+    <div class="arrive-school">深圳理工大学　 /　 SUAT</div>
+    <div class="phases" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+    <small id="load-label">正在准备三维画面</small>
+  </div>
+</div>
+<noscript>请在浏览器中启用 JavaScript 后重新打开此页。</noscript>
+<div id="fallback" hidden role="alert">三维画面暂时无法显示，请使用支持 WebGL 2 的浏览器并启用硬件加速。</div>
+<header class="hud">
+  <div class="brand">
+    <svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true"><circle cx="21" cy="18" r="15" fill="#ffc675"/><path d="M1 31 14 15 20 23 25 18 39 31H1Z" fill="#194437" stroke="#fffef0" stroke-width="1.6"/><path d="M5 35h30" stroke="white" stroke-width="1.6"/></svg>
+    <div><small>SUAT　/　GUANGMING　96.2</small><h1>深圳理工大学</h1></div>
+  </div>
+  <div id="modes" class="glass" aria-label="镜头模式">
+    <button data-camera="tour" aria-pressed="true" title="固定导览">导览</button>
+    <button data-camera="first" aria-pressed="false" title="切换地面漫游（V）">地面漫游</button>
+    <button id="backtrack" hidden title="沿原路退几步（R）" aria-label="沿原路退几步">退几步</button>
+  </div>
+  <div class="actions glass">
+    <button id="map-open" title="校园地图（M）" aria-haspopup="dialog"><svg viewBox="0 0 24 24"><path d="m2 6 6-3 8 3 6-3v15l-6 3-8-3-6 3ZM8 3v15m8-12v15"/></svg><span>地图</span></button>
+    <button id="snap" title="保存校园风景（P）" aria-label="保存纯画面"><svg viewBox="0 0 24 24"><path d="M2 7h5l2-3h6l2 3h5v13H2Z"/><circle cx="12" cy="13" r="4"/></svg></button>
+    <button id="fullscreen" aria-label="切换全屏" title="切换全屏"><svg viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></svg></button>
+    <button id="help" aria-label="操作帮助" title="操作帮助（?）">?</button>
+  </div>
+</header>
+<aside class="hud">
+<details class="settings glass"><summary>
+<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="5"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></svg>
+<span id="status">夏天 · 正午 · 晴天</span><i>⌄</i></summary>
+<div class="body">
+<fieldset><legend>光影模式</legend><div class="group"><button data-mode="survey">实景校对</button><button data-mode="experience">四季体验</button></div></fieldset>
+<fieldset><legend>季节</legend><div class="group"><button data-field="season" data-value="spring">春</button><button data-field="season" data-value="summer">夏</button><button data-field="season" data-value="autumn">秋</button><button data-field="season" data-value="winter">冬</button></div></fieldset>
+<fieldset><legend>时间</legend><div class="group time"><button data-field="time" data-value="dawn">旭日</button><button data-field="time" data-value="morning">早晨</button><button data-field="time" data-value="noon">正午</button><button data-field="time" data-value="afternoon">下午</button><button data-field="time" data-value="dusk">黄昏</button><button data-field="time" data-value="night">深夜</button></div></fieldset>
+<fieldset><legend>天气</legend><div class="group"><button data-field="weather" data-value="clear">晴天</button><button data-field="weather" data-value="cloudy">阴天</button><button data-field="weather" data-value="rain">雨天</button></div></fieldset>
+<button id="sky-shot"><svg viewBox="0 0 24 24"><path d="M2 16h20M5 20h14M6 16a6 6 0 1 1 12 0M12 3v3M3 8l2 2M21 8l-2 2"/></svg>湖上观天<span>↗</span></button>
+<fieldset><legend>地标名称</legend><div class="group"><button data-labels="off">关闭</button><button data-labels="air" aria-pressed="true">仅鸟瞰</button><button data-labels="on">显示</button></div></fieldset>
+<fieldset><legend>画质</legend><div class="group"><button data-quality="eco">流畅</button><button data-quality="auto">自适应</button><button data-quality="high">精细</button></div></fieldset>
+<p id="scene-note">实景校对固定为夏季晴天正午。金黄枫叶和冬季雪景为虚拟体验。</p>
+</div></details>
+</aside>
+<dialog id="campus-map" aria-labelledby="map-title">
+<div class="map-head">
+  <div><small>SUAT　/　GUANGMING</small><strong id="map-title">校园地图</strong></div>
+  <div class="map-current"><i></i><span id="map-current"></span></div>
+  <button id="pick-map" type="button" aria-pressed="false">自由落点</button>
+  <button id="map-close" autofocus>关闭</button>
+</div>
+<div id="map-layout">
+  <div class="atlas-wrap">
+    <div id="map-field" aria-label="校园站点示意图"><canvas id="map-art" aria-hidden="true"></canvas><div id="map-pins"></div></div>
+    <div id="map-pick-controls" aria-label="地图缩放">
+      <button type="button" id="pick-minus" aria-label="缩小">−</button><button type="button" id="pick-home" aria-label="查看全图">1×</button><button type="button" id="pick-plus" aria-label="放大">+</button>
+    </div>
+    <div id="map-selection"><span role="status" id="spot-note"></span><button type="button" id="start-here" disabled>从这里出发</button></div>
+    <div class="map-legend"><span>连续导览</span><span>独立路段</span><span>当前位置</span></div>
+  </div>
+  <div class="map-sidebar">
+    <input id="place-search" type="search" placeholder="搜索地点或路线" autocomplete="off" aria-label="搜索地点或路线">
+    <div id="map-filters" aria-label="按区域筛选"></div>
+    <small id="match-count" aria-live="polite"></small>
+    <div id="map-results" aria-label="可跳转地点"></div>
+  </div>
+</div>
+<p class="map-note">点击地名直达。底图为模型示意，彩色线条表示已做的导览段。独立段之间的连接待核对，请勿用于现场导航。</p>
+</dialog>
+<dialog id="help-panel">
+<div class="map-head"><strong>漫游指南</strong><button id="help-close">关闭</button></div>
+<dl>
+<dt>切换视角</dt><dd>按 V 在导览和地面漫游之间切换，Esc 返回导览。鸟瞰时拖动环绕建筑，地面视角可环顾四周。</dd>
+<dt>自由行走</dt><dd>WASD 或方向键移动，按住 Shift 跑步，空格起跳。可直接走上草坪和车道、穿过栏杆和球场围网。拖动环顾，按 F 可用鼠标自由转头，F 或 Esc 释放。滚轮或双指可拉近建筑细节。手机用左侧摇杆和右侧手势。</dd>
+<dt>跟走与定位</dt><dd>按 R 或点「退几步」可沿走过的路退回，按 0 复位。按 G 沿当前路线行走，移动即可接管。按 M 打开地图切换区域。选择「自由落点」可直接从草地或露天路面出发，V 返回原导览。</dd>
+<dt>观察与拍照</dt><dd>按 L 显示或隐藏地标名称，带“规划”的编号以政府公示图为准。按 0 回到站点。H 隐藏界面，P 保存无界面的 PNG。右上角可切换季节、时段和天气。选择“湖上观天”可在日月之间切换，云雨会遮住部分天空。</dd>
+</dl>
+<p>校园公共外观的非官方复原，依据校方全景和公开规划图建模。局部尺度、植栽及连接尚待校对。仅供虚拟体验，不作现场导航。</p>
+</dialog>
+<div id="notify" role="status" hidden></div>
+<div id="mobile-steer" class="hud">
+<div id="stick" aria-label="行走摇杆"><i id="stick-dot"></i></div>
+<button id="sprint">跑</button><button id="leap">跳</button>
+</div>
+<footer class="hud">
+  <div id="place">
+    <button id="radar" title="打开地图" aria-label="打开地图"><canvas width="256" height="256" id="compass"></canvas></button>
+    <div id="caption"><small id="district">光明区　/　北圳路</small>
+    <div id="location">主校门</div>
+    <div id="hint">左键拖动转向　·　滚轮缩放</div></div>
+  </div>
+  <div id="guide-bar">
+    <section id="sky-tools" class="glass" aria-label="湖上观天" hidden>
+      <button id="sky-prev" aria-label="上一个时段">‹</button><strong id="sky-hour" aria-live="polite"></strong><button id="sky-next" aria-label="下一个时段">›</button>
+      <button id="sky-return">回原站</button>
+    </section>
+    <section id="route-tools" class="glass" hidden aria-label="沿线导览">
+      <div class="route-row"><button id="previous" aria-label="上站">‹</button><strong id="station" aria-live="polite"></strong><button id="next" aria-label="下站">›</button></div>
+      <input id="progress" type="range" min="0" max="1000" step="1" value="0" aria-label="沿步道移动">
+      <button class="route-branch" id="continuation" hidden></button>
+      <button class="route-branch" id="side-route" hidden></button>
+    </section>
+    <button class="glass" id="auto-walk" hidden>沿线跟走</button>
+  </div>
+  <div id="tools">
+    <button id="reset" class="glass" aria-label="复位当前视角" title="复位当前视角（0）">↺</button>
+    <button id="destinations" aria-controls="places" aria-expanded="false">全部地点　⌃</button>
+  </div>
+  <nav id="places" hidden class="glass" aria-label="校园观察视角">
+    <div><small>北圳路 · 主入口</small>
+    <button data-view="grand">校门至运动场</button><button data-view="gateCollege">校门至袁庚书院</button><button data-view="front">主校门正面</button><button data-view="wall">校名墙打卡</button><button data-view="gateOut">3 号门外</button><button data-view="gateIn">人行门内回望</button><button data-view="aerial">门口鸟瞰</button><button data-view="merakSteps">天璇广场与绿坡</button><button data-view="merakAir">天璇楼鸟瞰</button><button data-view="solar">风雨连廊 2–4</button><button data-view="solarAir">连廊鸟瞰</button><button data-view="compare">北圳路回望</button>
+    <button data-view="meetingWingSky">校门侧翼</button><button data-view="westSquareSky">路口广场鸟瞰</button><button data-view="westApron">会务楼前</button><button data-view="westGate">校门西侧树岛</button><button data-view="route">沿湖漫步</button><button data-view="waterside">南湖环线</button><button data-view="inletSky">南湖鸟瞰</button><button data-view="promenade">西岸至白桥</button><button data-view="toField">足球场步道</button><button data-view="curve">小桥 2 · 曲桥</button><button data-view="underpass">天权楼架空庭院</button><button data-view="forumSky">交流中心鸟瞰</button><button data-view="meeting">会议翼步道</button><button data-view="grove">树岛步道</button></div>
+    <div><small>图书馆 · 中央湖</small>
+    <button data-view="library">图书馆湖侧</button><button data-view="apron">图书馆前坪</button><button data-view="climb">图书馆台阶</button><button data-view="librarySky">图书馆鸟瞰</button><button data-view="bridge">小桥 1</button><button data-view="crossing">往对岸桥头</button>
+    <button data-view="shoreCross">过桥至通道 5</button><button data-view="bendWalk">玉衡至天权</button><button data-view="gallery">通道 4 外廊</button><button data-view="meg">天权南翼</button><button data-view="academic">玉衡楼鸟瞰</button>
+    <button data-view="passSky">露台与东西通道</button><button data-view="passWalk">从白桥穿过露台</button><button data-view="passLook">白桥回望</button><button data-view="academicBend">东侧连廊鸟瞰</button><button data-view="academicLoop">从东路绕到临湖草阶</button><button data-view="hallLane">北端场地望湖</button><button data-view="combEast">玉衡三翼 · 东面全景</button><button data-view="gardensEye">玉衡三翼 · 屋顶花园</button><button data-view="roofStudy">玉衡三翼 · 俯瞰屋面</button><button data-view="northCourtPass">玉衡北院</button><button data-view="southCourtPass">玉衡南院</button><button data-view="courtGlimpse">北院铺地</button><button data-view="courtThroat">首层架空口</button><button data-view="yardReturn">南院转角</button><button data-view="sideClimb">图书馆侧梯</button><button data-view="narrowEye">侧梯正视</button><button data-view="forkAbove">图书馆南坡俯瞰</button><button data-view="slopeLook">侧梯回望</button><button data-view="lawnTurn">侧窗步道</button><button data-view="paneHigh">低窗俯瞰</button><button data-view="paneView">低窗凹口</button><button data-view="cornerView">三角草尖</button><button data-view="bookRise">西梯上行</button><button data-view="westPlinth">西梯全貌</button><button data-view="westToeView">西梯正面</button><button data-view="westPorch">绿坡下</button><button data-view="roofTangent">向运动场</button><button data-view="bayWalk">树池步道</button><button data-view="baySky">西侧路网</button><button data-view="bayBend">顶棚路弯</button><button data-view="bayTee">内外双路</button><button data-view="bayEntry">步道下沿</button><button data-view="combWalk">梳形绿岛</button><button data-view="rampWalk">会议翼灰道</button><button data-view="slotSky">坡口与前坪</button><button data-view="slotAhead">坡道近看</button><button data-view="greyWalkLook">西梯与会议翼</button><button data-view="crossingLook">灰道临窗</button><button data-view="merakFold">天璇绿坡夹道</button><button data-view="foldSky">夹道全貌</button><button data-view="wingEye">绿坡斜梯</button><button data-view="crestEye">斜梯回望</button><button data-view="lakeLabs">双檐外廊</button><button data-view="poolPair">泳池望双檐</button><button data-view="arcadeEye">双檐近景</button><button data-view="pairEnd">场地望长窗</button><button data-view="courtSlot">学研楼窄院</button><button data-view="standClimb">跑道登看台</button><button data-view="standSide">观众席黄阶</button><button data-view="standFront">看台正面</button><button data-view="standAisles">两侧梯口</button><button data-view="standCrowd">后排侧望</button><button data-view="aliothSky">玉衡南翼鸟瞰</button><button data-view="alioth">白桥至绿屋顶低楼</button><button data-view="aliothRise">玉衡南翼临湖斜梯</button><button data-view="lakeside">白桥至北桥</button><button data-view="campus">全景鸟瞰</button><button data-view="skyline">湖上观天</button></div>
+    <div><small>运动场 · 书院</small>
+    <button data-view="sports">足球场</button><button data-view="paddleWalk">匹克球场步道</button><button data-view="viewFromNets">场边看台阶</button><button data-view="westCourtSky">西看台与低楼</button><button data-view="bendRoof">田径场南弯</button><button data-view="bendUnder">树院开口</button><button data-view="bendBird">黄坡鸟瞰</button><button data-view="stadium">开阳鸟瞰</button><button data-view="pool">无边泳池</button><button data-view="northLoop">北湖环线</button><button data-view="quaySky">北桥与湖畔草阶</button><button data-view="mizarEye">北湖鸟瞰</button><button data-view="north">北桥与 1 号馆</button><button data-view="courtEye">球场望向 2 号馆</button><button data-view="terraceEye">2 号馆露台鸟瞰</button><button data-view="courtSide">2 号馆临场弧廊</button><button data-view="courtBowl">下沉场地鸟瞰</button><button data-view="lowerWalk">西侧白阶</button><button data-view="courtReturn">白阶回望</button><button data-view="twoHalls">开阳两馆鸟瞰</button><button data-view="quayPoint">2 号馆湖角</button><button data-view="twinRoute">北桥西堍沿湖步道</button><button data-view="fanWalk">开阳 1 号馆西阶</button><button data-view="arenaClose">西阶鸟瞰</button><button data-view="arenaLake">隔湖看开阳</button><button data-view="northMaster">北区回望</button><button data-view="northCourtSky">北区书院鸟瞰</button><button data-view="roofline">北区书院临湖面</button><button data-view="hillLink">北桥到书院大阶</button><button data-view="hillWalk">北区书院广场</button><button data-view="northLink">开阳至双塔 · 北侧路</button><button data-view="northHousing">北端双塔</button><button data-view="towerView">双塔临街面</button><button data-view="parkView">临街绿带鸟瞰</button><button data-view="skywalk">天璇至书院全程</button><button data-view="colleges">风雨连廊 4–6</button><button data-view="dawn">曙光书院</button><button data-view="wing">先行书院</button><button data-view="yuangeng">去袁庚书院</button><button data-view="stepPortrait">彩阶正面</button><button data-view="yBackView">彩阶回望</button><button data-view="yTerrace">露台远眺</button><button data-view="teaWalk">露台长桌</button><button data-view="stairView">楼梯井望书院</button><button data-view="collegeAir">双书院鸟瞰</button><button data-view="dorms">书院鸟瞰</button><button data-view="garden">露天中庭</button><button data-view="yardWalk">中庭拱门与木廊</button><button data-view="eastCourtView">沿山路望书院</button></div>
+    <div><small>天璇后山</small><button data-view="gateRidge">校门至后山</button><button data-view="ridgeSky">后山鸟瞰</button><button data-view="ridgeSteps">侧梯与林径</button><button data-view="ridgeSweep">弯道回廊</button></div>
+    <div><small>球场 · 南区公寓</small><button data-view="westView">西场鸟瞰</button><button data-view="paddle">匹克球场</button><button data-view="tennis">西侧蓝色球场</button><button data-view="deckSky">泳池鸟瞰</button><button data-view="poolWalk">池畔木平台</button><button data-view="lightWellEye">泳池天井</button><button data-view="acrossPool">玉衡湖侧挑空</button><button data-view="acrossTrack">跑道望玉衡</button><button data-view="foldSide">玉衡转角</button><button data-view="poolShot">从泳池望对岸</button><button data-view="triangleSky">三角广场鸟瞰</button><button data-view="triangleWalk">穿过弧形池</button><button data-view="lipView">池沿近景</button><button data-view="hoops">篮球场</button><button data-view="dining">八分饱堂</button><button data-view="gateDiet">校门至八分饱堂</button><button data-view="gateHoops">校门至篮球场</button><button data-view="diningWalk">光伏花廊</button><button data-view="crossLane">球场侧入口</button><button data-view="courtWalk">球场边门</button><button data-view="residenceWalk">公寓间前坪</button><button data-view="dietSky">八分饱堂鸟瞰</button><button data-view="graduate">公寓鸟瞰</button><button data-view="research">南区鸟瞰</button><button data-view="groveAir">天枢西角鸟瞰</button><button data-view="groveWalk">走林间石径</button><button data-view="groveLow">路缘望三角雨棚</button><button data-view="shadeWalk">穿过天枢架空廊</button><button data-view="canopyFace">三角雨棚</button><button data-view="gardenSlot">临街长窗</button><button data-view="canopyReverse">廊下看树岛</button><button data-view="streetAerial">天枢街弯</button><button data-view="streetLook">沿街望路口</button><button data-view="junctionEye">两楼间</button><button data-view="treeDoor">石径路口</button><button data-view="throatWalk">楼间廊下</button><button data-view="labCorner">20 栋 · 从天枢看端墙</button><button data-view="labReturn">20 栋 · 从街口回望</button><button data-view="labPatio">20 栋 · 楼间短窗</button><button data-view="northFace22">22 栋 · 临院立面</button><button data-view="portico22">22 栋 · 侧端挑空</button><button data-view="coolReveal">22 栋 · 凹廊近景</button><button data-view="twinScreens">公寓双楼 · 临院面</button><button data-view="courtyardPaving">前坪铺地</button><button data-view="frontage22">走到小雨棚</button><button data-view="dubheGallery">风雨连廊 1</button><button data-view="latticeEntry">白棚花池</button><button data-view="crossBay">横廊望南</button><button data-view="spanAerial">双廊俯视</button><button data-view="courtEdge">山侧网场步道</button><button data-view="meshTree">网场树池</button><button data-view="meshLane">网场旁双色铺地</button><button data-view="meshSky">网场俯视</button><button data-view="wicket">网场侧面</button><button data-view="meshGate">网场边门</button><button data-view="dubheSky">天枢楼鸟瞰</button><button data-view="roofGardenEye">屋顶花园鸟瞰</button><button data-view="dubhe">天枢楼前步道</button></div>
+  </nav>
+</footer>
+<button id="restore" hidden>显示界面</button>
+</main></body></html>

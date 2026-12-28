@@ -1,0 +1,88 @@
+/* Searchable directories and personal tools */
+.digest-toolbar,.digest-head{display:flex;gap:var(--space-control);align-items:center;flex-wrap:wrap}
+.digest-top{flex-wrap:wrap}
+.digest-top .compact-select{min-width:105px;font-size:var(--s14)}
+.digest-toolbar{margin-top:var(--space-compact);padding-block:var(--space-xs);border-block:1px solid var(--color-rule)}
+.digest-toolbar input{width:auto;max-width:60%}
+.digest-head{justify-content:space-between;margin:var(--space-group) 0 var(--space-compact)}
+.digest-head p,.digest-copy p{margin:0 0 var(--space-inline)}
+.digest-head h3{color:var(--color-accent);font-size:var(--s22)}
+@media(max-width:430px){.digest-toolbar{gap:var(--space-3xs)}.digest-toolbar input{padding-inline:var(--space-2xs);max-width:53%}.digest-top{gap:var(--space-2xs)}.digest-top .compact-select{width:115px}.digest-head .check{font-size:var(--s13)}}
+.preserve{white-space:pre-line;overflow-wrap:anywhere;line-height:1.8;font-size:var(--s15)}
+.load-wrap{display:flex;justify-content:center;padding-top:var(--space-group)}
+.opportunity,.paper-title,.publication,.lecture-row,.person-line,.post-title,.topic-tags,.person-title,.person-college{display:flex;align-items:center;gap:var(--space-sm);min-width:0}
+.publication,.person-line,.lecture-row,.opportunity{border-bottom:1px solid var(--thin)}
+.publication:last-child,.person-line:last-child,.lecture-row:last-child,.opportunity:last-child{border:0}
+.opportunity .row,.publication button:first-child,.lecture-link,.person-btn,.paper-title h3{flex:1;min-width:0;border:0}
+.opportunity,.paper-title,.post-title{gap:var(--space-control)}
+.opportunity .row{padding:var(--space-compact) 0}
+.opportunity>.ib,.publication>.ib,.person-line>.ib,.lecture-row>.ib{color:var(--color-muted)}
+.opportunity>.ib:last-child,.publication>.ib,.person-line>.ib,.lecture-row>.ib{margin-right:calc(-1 * var(--space-xs))}
+.opportunity>.ib.marked,.publication>.ib.marked,.person-line>.ib.marked,.lecture-row>.ib.marked{color:var(--color-accent)}
+.publication button:first-child,.lecture-link,.person-btn{padding:var(--space-group) 0;text-align:left;line-height:1.52;overflow-wrap:anywhere;border-radius:6px}
+.person-btn:hover strong,.person-btn:focus-visible strong,.lecture-link:hover strong,.publication button:hover strong{color:var(--color-accent)}
+.publication strong,.paper-title h3{font-size:var(--s18);font-weight:630;line-height:1.38;letter-spacing:-.01em;overflow-wrap:anywhere}
+.publication .meta{margin-top:var(--space-inline);gap:var(--space-inline) var(--space-control)}
+.lecture-link{display:flex;align-items:center;gap:var(--space-group)}
+.lecture-row time{display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.27;width:60px;height:83px;background:var(--color-paper-2);border-radius:12px;flex-shrink:0;color:var(--color-accent)}
+.lecture-row time strong{font-weight:620;font-size:var(--s28);font-variant-numeric:tabular-nums;letter-spacing:-.03em}
+.lecture-row time span{font-size:var(--s13)}
+.lecture-desc{min-width:0;display:flex;flex-direction:column;gap:var(--space-2xs)}
+.lecture-desc>strong{font-size:var(--s17);font-weight:630}
+.lecture-desc .meta{margin:0;font-size:var(--s14);gap:var(--space-inline)}
+.event-index>.controls:first-child,.directory-panel>.controls:first-child,.lookup-form .controls{margin-top:0}
+.lookup-form .controls{margin-bottom:var(--space-sm)}
+.mentor-filters>.searchfield,.lookup-form .searchfield{flex:1 1 200px}
+.mentor-filters select{font-size:var(--s14)}
+.mentor-filters .compact-select[name=mentorSchool]{max-width:216px}
+.list-marks{padding-bottom:var(--space-sm);border-bottom:1px solid var(--color-rule);gap:var(--space-control);flex-wrap:wrap}
+.list-marks p{margin:0}
+.person-btn{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:var(--space-2xs) var(--space-md);align-items:start}
+.person-btn>.meta{grid-column:1/-1;margin:0;color:var(--color-muted)}
+.person-college{justify-content:flex-end;gap:var(--space-xs);text-align:right;font-size:var(--s14);color:var(--color-ink-2);align-self:center}
+.person-title{flex-wrap:wrap;gap:var(--space-3xs) var(--space-sm);align-items:baseline}
+.person-title strong{font-size:var(--s17);font-weight:650}
+.person-title .meta{font-size:var(--s13);margin:0}
+.topic-tags{flex-wrap:wrap;gap:var(--space-xs);margin:var(--space-sm) 0}
+.keyword{display:inline-flex;align-items:center;justify-content:center;text-align:center;border-radius:8px;background:var(--color-paper-2);font-size:var(--s14);padding:var(--space-inline) var(--space-sm);min-height:36px;color:var(--color-ink-2)}
+.keyword:hover,.keyword:focus-visible{background:var(--color-paper-3);color:var(--color-accent)}
+.post-title{flex-wrap:wrap;margin-bottom:var(--space-control);overflow-wrap:anywhere}
+.post-qr{display:flex;flex-direction:column;align-items:center;margin-top:var(--space-md)}
+.post-qr img{display:block;width:min(100%,325px);height:auto}
+.post-qr .link{margin-top:var(--space-2xs)}
+.paper-title{align-items:start}
+.double>.stack>*{min-width:0}
+@media(max-width:1100px){
+ .controls.mentor-filters select{max-width:unset;min-width:0}
+ .mentor-filters>.searchfield,.lookup-form .searchfield{flex-basis:100%}
+ .controls.mentor-filters .compact-select[name=mentorSchool]{flex:1;max-width:none}
+ .controls .compact-select[name=mentorScope]{width:126px}
+}
+@media(max-width:740px){
+ .lecture-link{gap:var(--space-sm)}
+ .lecture-desc .meta{font-size:var(--s13)}
+ .lecture-desc>strong{font-size:var(--s16)}
+ .lecture-row time{width:51px;height:76px}
+ .lecture-row time strong{font-size:var(--s24)}
+ .person-btn{display:flex;gap:var(--space-2xs);flex-direction:column}
+ .person-college{text-align:left;justify-content:flex-start;align-self:start}
+ .person-btn>.meta{font-size:var(--s13)}
+ .person-line,.opportunity,.publication,.lecture-row{gap:var(--space-inline)}
+ .publication button:first-child,.lecture-link,.person-btn{padding:var(--space-md) 0}
+ .publication strong,.paper-title h3{font-size:var(--s17)}
+ .lookup-form select.compact-select{flex:1;min-width:0;font-size:var(--s14)}
+ .lookup-form .btn{padding-inline:var(--space-control)}
+ .controls .compact-select[name=mentorScope]{width:112px}
+ .opportunity .row{gap:var(--space-control)}
+ .opportunity .row>.icon:last-child{display:none}
+ .opportunity .ib+.ib{margin-left:calc(-1 * var(--space-3xs))}
+ .controls .compact-select[name=boardType]{min-width:0;width:114px}
+}
+@media(max-width:380px){
+ .lookup-form select.compact-select{max-width:none;flex-basis:100%}
+ .lookup-form .btn{width:100%}
+ .lecture-row time{width:45px}
+ .lecture-link{gap:var(--space-control)}
+ .opportunity .row>.icon:first-child{display:none}
+}
+

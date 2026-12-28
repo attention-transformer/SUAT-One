@@ -1,0 +1,300 @@
+{
+ "date": "2026-12-01",
+ "rooms": [
+  {
+   "campus": "主校区",
+   "building": "其他教学场地",
+   "room": "500人报告厅"
+  },
+  {
+   "campus": "主校区",
+   "building": "其他教学场地",
+   "room": "千人厅"
+  },
+  {
+   "campus": "主校区",
+   "building": "其他教学场地",
+   "room": "室外匹克球场"
+  },
+  {
+   "campus": "主校区",
+   "building": "其他教学场地",
+   "room": "室外排球场"
+  },
+  {
+   "campus": "主校区",
+   "building": "其他教学场地",
+   "room": "室外泳池"
+  },
+  {
+   "campus": "主校区",
+   "building": "其他教学场地",
+   "room": "篮球馆"
+  },
+  {
+   "campus": "主校区",
+   "building": "其他教学场地",
+   "room": "网球练习场"
+  },
+  {
+   "campus": "主校区",
+   "building": "其他教学场地",
+   "room": "羽毛球场"
+  },
+  {
+   "campus": "主校区",
+   "building": "其他教学场地",
+   "room": "足球场"
+  },
+  {
+   "campus": "主校区",
+   "building": "天权1",
+   "room": "373"
+  },
+  {
+   "campus": "主校区",
+   "building": "天权1A",
+   "room": "603(物理实验室)"
+  },
+  {
+   "campus": "主校区",
+   "building": "天权1A",
+   "room": "604(物理实验室)"
+  },
+  {
+   "campus": "主校区",
+   "building": "天权1A",
+   "room": "605(物理实验室)"
+  },
+  {
+   "campus": "主校区",
+   "building": "天权1A",
+   "room": "606(物理实验室)"
+  },
+  {
+   "campus": "主校区",
+   "building": "天权1A",
+   "room": "607(物理实验室)"
+  },
+  {
+   "campus": "主校区",
+   "building": "天权1B",
+   "room": "705(化学实验室)"
+  },
+  {
+   "campus": "主校区",
+   "building": "天权1B",
+   "room": "707(化学实验室)"
+  },
+  {
+   "campus": "主校区",
+   "building": "天权2",
+   "room": "104"
+  },
+  {
+   "campus": "主校区",
+   "building": "天权2",
+   "room": "106"
+  },
+  {
+   "campus": "主校区",
+   "building": "天权2",
+   "room": "134"
+  },
+  {
+   "campus": "主校区",
+   "building": "天权2",
+   "room": "138"
+  },
+  {
+   "campus": "主校区",
+   "building": "天权2",
+   "room": "142"
+  },
+  {
+   "campus": "主校区",
+   "building": "天权2",
+   "room": "146"
+  },
+  {
+   "campus": "主校区",
+   "building": "天权2",
+   "room": "154"
+  },
+  {
+   "campus": "主校区",
+   "building": "天权2",
+   "room": "162"
+  },
+  {
+   "campus": "主校区",
+   "building": "天权2",
+   "room": "203"
+  },
+  {
+   "campus": "主校区",
+   "building": "天权2",
+   "room": "205"
+  },
+  {
+   "campus": "主校区",
+   "building": "天权2",
+   "room": "232"
+  },
+  {
+   "campus": "主校区",
+   "building": "天权2",
+   "room": "236"
+  },
+  {
+   "campus": "主校区",
+   "building": "天权2",
+   "room": "240"
+  },
+  {
+   "campus": "主校区",
+   "building": "天权2",
+   "room": "248"
+  },
+  {
+   "campus": "主校区",
+   "building": "天权2",
+   "room": "249"
+  },
+  {
+   "campus": "主校区",
+   "building": "天权2",
+   "room": "252"
+  },
+  {
+   "campus": "主校区",
+   "building": "天权2",
+   "room": "253"
+  },
+  {
+   "campus": "主校区",
+   "building": "天权2",
+   "room": "257"
+  },
+  {
+   "campus": "主校区",
+   "building": "天权2",
+   "room": "258"
+  },
+  {
+   "campus": "主校区",
+   "building": "天权2",
+   "room": "261"
+  },
+  {
+   "campus": "主校区",
+   "building": "天权2",
+   "room": "266"
+  },
+  {
+   "campus": "主校区",
+   "building": "天权2",
+   "room": "270"
+  },
+  {
+   "campus": "主校区",
+   "building": "天枢2",
+   "room": "123"
+  },
+  {
+   "campus": "主校区",
+   "building": "天枢2",
+   "room": "1楼A"
+  },
+  {
+   "campus": "主校区",
+   "building": "天枢3",
+   "room": "125"
+  },
+  {
+   "campus": "主校区",
+   "building": "玉衡2A",
+   "room": "2048"
+  },
+  {
+   "campus": "主校区",
+   "building": "玉衡2号楼C座",
+   "room": "机房1"
+  },
+  {
+   "campus": "主校区",
+   "building": "玉衡2号楼C座",
+   "room": "机房2"
+  },
+  {
+   "campus": "主校区",
+   "building": "玉衡2号楼C座",
+   "room": "机房3"
+  },
+  {
+   "campus": "主校区",
+   "building": "玉衡2号楼C座",
+   "room": "机房4"
+  },
+  {
+   "campus": "主校区",
+   "building": "玉衡2号楼C座",
+   "room": "机房5"
+  },
+  {
+   "campus": "主校区",
+   "building": "玉衡2号楼C座",
+   "room": "机房6"
+  },
+  {
+   "campus": "主校区",
+   "building": "玉衡3",
+   "room": "机房1"
+  },
+  {
+   "campus": "主校区",
+   "building": "玉衡3",
+   "room": "机房2"
+  },
+  {
+   "campus": "主校区",
+   "building": "玉衡4",
+   "room": "101"
+  },
+  {
+   "campus": "主校区",
+   "building": "玉衡4",
+   "room": "102"
+  },
+  {
+   "campus": "主校区",
+   "building": "玉衡4",
+   "room": "103"
+  },
+  {
+   "campus": "主校区",
+   "building": "玉衡4",
+   "room": "104"
+  },
+  {
+   "campus": "主校区",
+   "building": "玉衡4",
+   "room": "201"
+  },
+  {
+   "campus": "主校区",
+   "building": "玉衡4",
+   "room": "202"
+  },
+  {
+   "campus": "主校区",
+   "building": "玉衡4",
+   "room": "203"
+  },
+  {
+   "campus": "主校区",
+   "building": "玉衡4",
+   "room": "204"
+  }
+ ]
+}

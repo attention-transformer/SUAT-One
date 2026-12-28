@@ -1,0 +1,1 @@
+window.SUAT_NATIVE = true;window.SUAT_PWA = true;

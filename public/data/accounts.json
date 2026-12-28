@@ -1,0 +1,58 @@
+[
+  {
+    "id": "mpSchool",
+    "name": "深圳理工大学",
+    "bookId": "MP_WXS_3889433340"
+  },
+  {
+    "id": "mpEnroll",
+    "name": "深圳理工招生",
+    "bookId": "MP_WXS_3945638125"
+  },
+  {
+    "id": "mpGrad",
+    "name": "深圳理工大学研究生招生",
+    "bookId": "MP_WXS_3634324441"
+  },
+  {
+    "id": "mpStudent",
+    "name": "SUAT学生工作",
+    "bookId": "MP_WXS_3975300451"
+  },
+  {
+    "id": "mpLibrary",
+    "name": "深圳理工大学图书馆",
+    "bookId": "MP_WXS_3946807842"
+  },
+  {
+    "id": "mpDawn",
+    "name": "深圳理工大学曙光书院",
+    "bookId": "MP_WXS_3947285905"
+  },
+  {
+    "id": "mpYuan",
+    "name": "深圳理工大学袁庚书院",
+    "bookId": "MP_WXS_3897870707"
+  },
+  {
+    "id": "mpPioneer",
+    "name": "深圳理工大学先行书院",
+    "bookId": "MP_WXS_3975165062"
+  },
+  {
+    "id": "mpShenzhou",
+    "name": "深圳理工大学神舟书院",
+    "bookId": "MP_WXS_3638998758"
+  },
+  {
+    "id": "mpStriver",
+    "name": "深圳理工大学奋斗者书院",
+    "bookId": "MP_WXS_3709390148"
+  },
+  {
+    "id": "mpMind",
+    "name": "SUAT拾光社",
+    "bookId": "MP_WXS_3975430380"
+  }
+]
+

@@ -1,0 +1,32 @@
+name: daily
+description: "深理日常"
+publish_to: 'none'
+version: 2.0.0-beta.3+20003
+
+environment:
+  sdk: ^3.14.4
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_localizations:
+    sdk: flutter
+  material_ui: ^1.1.0
+  webview_flutter: 4.14.1
+  webview_flutter_android: 4.14.1
+  webview_flutter_wkwebview: 3.27.2
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/academic-reader.js
+    - assets/campus/
+    - assets/campus/assets/
+    - assets/campus/lib/
+    - assets/campus/lib/vendor/
+    - assets/campus/world/

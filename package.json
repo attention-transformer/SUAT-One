@@ -1,0 +1,52 @@
+{
+  "name": "suat-one",
+  "private": true,
+  "version": "2.0.0-beta.3",
+  "description": "深理日常 · 深圳理工校园助手",
+  "scripts": {
+    "start": "node --use-system-ca server/main.cjs --open",
+    "build": "node tools/build.cjs",
+    "hub": "node --use-system-ca server/hub.cjs",
+    "test:hub": "node tools/test-hub.cjs",
+    "test:dorm": "node tools/test-dorm.cjs",
+    "test:focus": "node tools/test-focus.cjs",
+    "test:phone": "node tools/test-phone.cjs",
+    "test:hosted": "node tools/test-hosted.cjs",
+    "test:imap": "node tools/test-imap.cjs",
+    "test:imap:transport": "node tools/test-imap-transport.cjs",
+    "pack:android": "node tools/package.cjs --with-android",
+    "test:release:android": "node tools/check-release.cjs --with-android && node tools/check-android.cjs",
+    "pack:local": "node tools/package.cjs",
+    "test": "node --test tests/*.test.cjs",
+    "test:layout": "node tools/test-layout.cjs",
+    "test:storage": "node tools/test-storage.cjs",
+    "test:actions": "node tools/test-actions.cjs",
+    "test:extended": "node tools/test-extended.cjs",
+    "test:daily": "node tools/test-daily.cjs",
+    "test:alarms": "node tools/test-alarms.cjs",
+    "test:transfer": "node tools/test-transfer.cjs",
+    "test:connections": "node tools/test-connections.cjs",
+    "test:bus": "node --use-system-ca tools/test-live.cjs",
+    "check:bus": "node --use-system-ca tools/check-stops.cjs",
+    "test:pwa": "node tools/test-pwa.cjs",
+    "test:accessibility": "node tools/test-accessibility.cjs",
+    "test:release": "node tools/check-release.cjs",
+    "check:feed": "node --use-system-ca tools/check-feed.cjs"
+  },
+  "engines": {
+    "node": ">=22.15.0"
+  },
+  "dependencies": {
+    "esbuild": "0.25.12",
+    "fflate": "0.8.2",
+    "htmlparser2": "10.0.0",
+    "ical.js": "2.2.1",
+    "imapflow": "2.15.2",
+    "jsqr": "1.4.0",
+    "playwright-core": "1.62.1",
+    "qrcode": "1.5.4"
+  },
+  "optionalDependencies": {
+    "@wecom/cli-win32-x64": "1.3.6"
+  }
+}

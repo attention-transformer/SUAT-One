@@ -1,0 +1,12 @@
+Three.js is distributed under the MIT license. See THREE-LICENSE.txt.
+Campus reference panoramas and photographs are not distributed.
+
+Surrounding relief, not the surveyed campus ground
+produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved.
+https://dataspace.copernicus.eu/explore-data/data-collections/copernicus-contributing-missions/collections-description/COP-DEM
+https://registry.opendata.aws/copernicus-dem/
+N22 E113 GLO-30 public DSM, adapted to local coordinates. Reduced,
+resampled relative heights, campus cut-out, grading and forest shading.
+Contains modified Copernicus Sentinel data (2026), used to align relief.
+S2B_49QHF_20260202_0_L2A. No satellite or panoramic images bundled.
+https://registry.opendata.aws/sentinel-2-l2a-cogs/

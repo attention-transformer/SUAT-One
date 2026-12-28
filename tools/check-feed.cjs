@@ -1,0 +1,11 @@
+const path=require('node:path'),base=path.resolve('work/test-public'),seed=require('../public/data/campus.json')
+const {refreshService}=require('../server/refresh.cjs')
+const svc=refreshService({base,seed})
+;(async()=>{
+ svc.start()
+ await svc.idle()
+ const {reports,lastError}=svc.status()
+ console.log('updated',reports.filter(s=>s.count>0).length,'of',reports.length,'total',svc.news().length,lastError)
+ console.log('inaccessible',reports.filter(r=>!r.count).map(r=>[r.id,r.reason]).slice(0,15))
+ require('node:fs').writeFileSync('work/updated.txt',svc.news().map(x=>[x.source,x.date,x.event,x.time,x.location,x.title].join('\t')).join('\n'))
+})()
