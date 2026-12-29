@@ -27,7 +27,7 @@ export function animate(el,frames,token='fade'){
  return a
 }
 export function reveal(el){
- animate(el,[{opacity:.75},{opacity:1}])
+ animate(el,[{opacity:.92},{opacity:1}])
 }
 export function releaseSheet(sheet){
  // Discrete display/overlay transitions keep native focus and Escape semantics.

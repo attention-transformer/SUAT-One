@@ -88,7 +88,7 @@ function backup(){
  ${field('备份密码',input('secret','','password','autocomplete="new-password" minlength="10" maxlength="200" required'),'', '至少 10 个字符，丢失无法恢复。')}
  ${field('再次输入',input('repeat','','password','autocomplete="new-password" minlength="10" maxlength="200" required'))}</div>
  <div class="full" data-cleartext hidden>${hint('未加密的备份可以被任何拿到文件的人直接读取。请只在私人设备上保存。','TriangleAlert','warn')}</div>`+
- note('不导出邮箱密码、机器人凭据、自动收取的邮件、文件夹授权或系统通知权限。','full fine')
+ note('不导出邮箱密码、机器人凭据、自动收取的邮件、文件夹授权或系统通知权限。'+(window.SUAT_NATIVE?'手机单次导出上限 32 MB。':''),'full fine')
  const d=dialog('导出本机备份',form('backup',body,'下载备份'))
  const enc=$('[name=encrypt]',d),mail=$('[name=mail]',d)
  function sync(){
@@ -227,8 +227,11 @@ register({
   const doc=snapshot(db,{mail:!!v.mail,rooms:!!v.rooms})
   const body=await encodeBackup(doc,encrypted?v.secret:'',progressFor(f))
   if(!f.isConnected||!f.closest('dialog')?.open)return
-  download('深理日常_'+today()+(encrypted?'.suat':'.json'),body,encrypted?'application/octet-stream':'application/json')
-  close();toast('备份已生成，请核对下载文件。')
+  const native=!!(window.SUAT_NATIVE&&window.DailyChannel)
+  const sent=await download('深理日常_'+today()+(encrypted?'.suat':'.json'),body,encrypted?'application/octet-stream':'application/json')
+  if(sent===false||!f.closest('dialog')?.open)return
+  f.closest('dialog').close()
+  if(!native)toast('备份已生成，请核对下载文件。')
  },
  restore:inspectBackup
 })

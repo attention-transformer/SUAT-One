@@ -69,10 +69,18 @@ export const star=(type,id)=>{
 }
 export const mapButton=(id,label='地图定位',cls='btn')=>spotById[id]?btn(label,'locate',id,'MapPin',cls):''
 export const worldButton=(id,label='三维漫游',cls='btn')=>spotById[id]?btn(label,'world',id,'Box',cls):''
-export const dayButton=(d,selected,events=[],act='day',label=false)=>`<button type="button" class="day ${d===today()?'today':''} ${d===selected?'selected':''}" ${did(act,d)} aria-pressed="${d===selected}" aria-label="${d} ${weekday(d)}，${events.length} 项日程"><span>${label&&today()===d?'今天':weekday(d).slice(1)}</span><b>${Number(d.slice(8))}</b><i class="${events.length?'dot':''}"></i></button>`
 export function week(d,act='day'){
- const mon=weekStart(d)
- return `<div class="week" style="--day-index:${dayIndex(d)}">${Array.from({length:7},(_,i)=>plus(mon,i)).map(s=>dayButton(s,d,scheduleOn(db.events,s),act,true)).join('')}</div>`
+ const mon=weekStart(d),now=today()
+ let buttons='',ink=''
+ for(let i=0;i<7;i++){
+  const date=plus(mon,i),isToday=now===date,active=d===date,count=scheduleOn(db.events,date).length
+  const label=weekday(date)
+  const glyph=`<span>${isToday?'今天':label.slice(1)}</span><b>${Number(date.slice(8))}</b><i class="${count?'dot':''}"></i>`
+  buttons+=`<button type="button" class="day date-type ${isToday?'today':''} ${active?'selected':''}" ${did(act,date)} aria-pressed="${active}" aria-label="${date} ${label}，${count} 项日程">${glyph}</button>`
+  ink+='<span class="date-type">'+glyph+'</span>'
+ }
+ // The clipped copy changes glyph contrast exactly under the moving selection.
+ return `<div class="week" style="--day-index:${dayIndex(d)}">${buttons}<div class="week-ink" inert aria-hidden="true">${ink}</div></div>`
 }
 export function chooseDay(root,date){
  const strip=$('.week',root)
@@ -171,7 +179,7 @@ export function ask(title,message,label='继续',danger=false){
 }
 export function download(name,body,type='text/plain;charset=utf-8'){
  const blob=body instanceof Blob?body:new Blob([body],{type})
- if(window.SUAT_NATIVE&&window.DailyChannel){import('./mobile-shell.mjs').then(m=>m.sendDocument(name,blob));return}
+ if(window.SUAT_NATIVE&&window.DailyChannel)return import('./mobile-shell.mjs').then(m=>m.sendDocument(name,blob))
  const url=URL.createObjectURL(blob),a=document.createElement('a')
  a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),15000)
 }

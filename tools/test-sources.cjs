@@ -64,6 +64,26 @@ async function check(ui,failure){
  console.log(failure,'isolated failure, retry, recovery passed')
  await p.context().close()
 }
+async function versions({p,go,errors}){
+ let mismatch=true
+ await p.route('**/api/status',async r=>{
+  const response=await r.fetch(),data=await response.json()
+  assert.match(data.build,/^[a-f0-9]{12}$/)
+  if(mismatch)data.build='000000000000'
+  return r.fulfill({response,json:data})
+ })
+ await go('me/settings')
+ const banner=p.locator('[data-version]')
+ await banner.waitFor()
+ assert.match(await banner.textContent(),/000000000000/)
+ mismatch=false
+ await p.evaluate(()=>document.dispatchEvent(new Event('visibilitychange')))
+ await banner.waitFor({state:'detached'})
+ assert.deepEqual(errors,[])
+ await p.context().close()
+ console.log('same version, stale service build, recovery passed')
+}
 run(async({create})=>{
+ await versions(await create(390))
  for(const k of Object.keys(paths))await check(await create(390),k)
 }).catch(error=>{console.error(error);process.exitCode=1})

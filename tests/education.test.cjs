@@ -143,3 +143,21 @@ test('从学校登录实际落地的 /home/ 发起同步，首页只用来导航
  assert.equal(school.status().records.length,0)
  await school.shutdown()
 })
+test('区分已选学期空表、未选学期、学期变动与登录失效，不留下新预览',async()=>{
+ let issue='empty'
+ const frame={url:()=>academicPages.courses,evaluate:async()=>({issue})}
+ const page={frames:()=>[frame],mainFrame:()=>frame,isClosed:()=>false}
+ const browser={active:()=>true,visible:()=>true,close:async()=>{},open:async()=>{},pages:()=>[page],
+  openAcademic:async name=>({url:()=>academicPages[name]})}
+ const school=educationService({browser})
+ const run=async action=>{assert(school.command(action,true));await school.idle()}
+ try{
+  await run('open')
+  for(const [reason,stage] of [['empty','noRows'],['semester','selection'],['change','selection'],['login','login']]){
+   issue=reason
+   await run('sync')
+   assert.equal(school.status().stage,stage)
+   assert.deepEqual(school.status().records,[])
+  }
+ }finally{await school.shutdown()}
+})

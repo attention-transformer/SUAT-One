@@ -73,7 +73,13 @@ if(process.argv.includes('--check')){
  const pkg=require('../package.json'),lock=require('../package-lock.json')
  assert.equal(lock.version,pkg.version)
  assert.equal(lock.packages[''].version,pkg.version)
- assert(fs.readFileSync('mobile/pubspec.yaml','utf8').includes('version: '+pkg.version+'+'),'Flutter package version differs')
+ const manifest=fs.readFileSync('mobile/pubspec.yaml','utf8')
+ const mobile=manifest.match(/^version:\s*([^+\s]+)\+(\d+)\s*$/m)
+ assert.equal(mobile?.[1],pkg.version,'Flutter package version differs')
+ const ios=fs.readFileSync('mobile/ios/Runner.xcodeproj/project.pbxproj','utf8')
+ const widget=ios.split('buildSettings = {').filter(v=>v.split('};')[0].includes('Schedule/Info.plist'))
+ assert.equal(widget.length,3,'Check the three iOS widget build configurations')
+ for(const target of widget)assert.equal(target.match(/CURRENT_PROJECT_VERSION = (\d+);/)?.[1],mobile[2],'Widget build differs')
  const live=fs.existsSync(dest)&&fs.readFileSync(dest,'utf8')===output
  assert(live,'Update the handler list with npm run index')
  const stamp=require('./build.cjs').marker

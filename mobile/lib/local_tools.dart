@@ -234,6 +234,8 @@ class LocalTools {
                   'type': 'notify',
                   'message': Platform.isIOS ? '已打开分享选项' : '文件已导出',
                 });
+              } else {
+                await send({'type': 'notify', 'message': '未导出文件，本机资料已保留'});
               }
           }
         } catch (_) {

@@ -80,7 +80,7 @@ for(const k of ['one.js','index.html','lib/hub-client.js','sw.js']){
 }
 assert(!fs.existsSync(path.join(serverRoot,'runtime/wecom-cli.exe')))
 assert.equal(sha(read(path.join(src,'mobile/assets/campus/one.js'))),sha(read(path.join(staticRoot,'one.js'))))
-for(const name of ['移动服务部署.md','验收说明.md','使用说明.txt','公开来源核对表.md','2.0版本对照.md'])noPrivateText(read(path.join(disk,name)),name)
+for(const name of ['移动服务部署.md','验收说明.md','使用说明.txt','公开来源核对表.md','2.0版本对照.md','Beta4优化记录.md'])noPrivateText(read(path.join(disk,name)),name)
 const one=read(path.join(disk,f))
 noPrivateText(one,f);fs.writeFileSync(path.join(out,f),one)
 assert(!/<(?:script|link)\s[^>]*?(?:src|href)="\.?\//i.test(one.toString('utf8')))
@@ -92,10 +92,11 @@ const invoke=(args,cwd,opts={})=>execFileSync(node,args,{cwd,windowsHide:true,en
 assert.equal(invoke(['-p','process.version'],win).trim(),process.version)
 assert.equal(sha(read(path.join(win,'public/one.js'))),sha(read(path.join(staticRoot,'one.js'))))
 const pkg=JSON.parse(read(path.join(src,'package.json'))),lock=JSON.parse(read(path.join(src,'package-lock.json'))).packages['']
-for(const key of ['name','version','engines','dependencies','optionalDependencies'])assert.deepEqual(pkg[key],lock[key],key)
-for(const f of ['README.md','DESIGN.md','PRODUCT.md','docs/使用说明.md','docs/验收说明.md','三维校园接口交接.md','tools/check-release.cjs'])assert(fs.existsSync(path.join(src,f)),f)
+for(const key of ['name','version','engines','dependencies','devDependencies','optionalDependencies'])assert.deepEqual(pkg[key],lock[key],key)
+for(const f of ['README.md','DESIGN.md','PRODUCT.md','docs/使用说明.md','docs/验收说明.md','docs/维护手册.md','docs/交互索引.md','docs/Beta4优化记录.md','docs/Beta4性能样本.json','三维校园接口交接.md','tools/check-release.cjs'])assert(fs.existsSync(path.join(src,f)),f)
 const env={...process.env,NODE_PATH:[path.join(root,'node_modules'),process.env.NODE_PATH].filter(Boolean).join(path.delimiter)}
 invoke(['tools/build.cjs'],src,{env})
+invoke(['tools/project-index.cjs','--check'],src,{env})
 assert.equal(sha(read(path.join(src,'public/one.js'))),sha(read(path.join(win,'public/one.js'))),'source rebuild')
 async function run(){
  const hosted=require(path.join(serverRoot,'server/hub.cjs')).hub({

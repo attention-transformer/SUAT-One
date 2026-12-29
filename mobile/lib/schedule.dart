@@ -67,8 +67,9 @@ class Item {
       : start.isEmpty
       ? at(endDate, '').add(const Duration(days: 1))
       : at(endDate, start).add(const Duration(minutes: 1));
-  bool includes(DateTime wall) {
-    final k = keyOf(wall);
+  bool includes(DateTime wall) => includesKey(keyOf(wall));
+  bool get academic => kind == '课程' || kind == '考试';
+  bool includesKey(String k) {
     return date.compareTo(k) <= 0 &&
         endDate.compareTo(k) >= 0 &&
         !(date != endDate && k == endDate && end == '00:00');
@@ -159,12 +160,30 @@ class DailyData {
       gpa: stats['gpa'] is num ? (stats['gpa'] as num).toDouble() : null,
     );
   }
-  List<Item> on(DateTime day, {bool classes = false}) => events
-      .where(
-        (v) =>
-            (!classes || v.kind == '课程' || v.kind == '考试') && v.includes(day),
-      )
-      .toList();
+  List<Item> on(DateTime day, {bool classes = false}) {
+    final key = keyOf(day);
+    return events
+        .where((v) => (!classes || v.academic) && v.includesKey(key))
+        .toList();
+  }
+
+  // One range filter per strip. Reuse the same midnight-end rule as day details.
+  List<int> classCounts(DateTime start) {
+    final days = List.generate(7, (i) => keyOf(start.add(Duration(days: i))));
+    final counts = List.filled(7, 0);
+    for (final item in events) {
+      if (!item.academic ||
+          item.date.compareTo(days.last) > 0 ||
+          item.endDate.compareTo(days.first) < 0) {
+        continue;
+      }
+      for (var i = 0; i < 7; i++) {
+        if (item.includesKey(days[i])) counts[i]++;
+      }
+    }
+    return counts;
+  }
+
   List<Item> ahead(DateTime now) =>
       events.where((e) => e.todo(now)).toList()..sort((a, b) {
         final aTimed = a.start.isNotEmpty && a.includes(now),

@@ -27,7 +27,10 @@ html[data-theme="dark"]{
  --positive:#97e2c3;--positive-bg:#204739;--warning:#fad28e;--warning-bg:#433421;--danger:#ffb6aa;--danger-bg:#512c29;--info:#accfec;--info-bg:#1c364b;--iris:#c0b6f7;--iris-bg:#36314c;--backdrop:#020805a8
 }
 body{font-size:var(--s15);font-weight:450;line-height:1.58;font-variant-numeric:tabular-nums;min-height:100dvh;overflow-wrap:anywhere}
-body.locked{overflow:hidden}body.dense{--panel-pad:20px;--row-gap:11px;--gap:16px}
+body.locked{overflow:hidden}
+/* Density applies to lists. Its own switch must stay under the pointer. */
+body.dense:not([data-view=me][data-tab=settings]){--row-gap:11px;--gap:16px}
+@media(min-width:941px){body.dense:not([data-view=me][data-tab=settings]){--panel-pad:20px}}
 html{scrollbar-gutter:stable;scroll-padding-top:calc(var(--bar-h) + var(--space-md))}
 a{text-decoration:none}a,button,input,select,textarea{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 button{background:none;color:inherit;padding:0;border:0;cursor:pointer}button,a,input,select,textarea{font-family:inherit}
@@ -102,10 +105,10 @@ kbd{font-size:var(--s12);font-family:var(--font-body);padding:var(--space-3xs) v
 .pager{gap:var(--space-3xs);flex-shrink:0}.pager .ib{width:29px;height:32px;color:var(--color-muted)}
 .pager .link{font-size:var(--s13);color:var(--color-muted);padding:var(--space-2xs)}.pager .link:disabled{color:var(--color-muted);background:transparent;cursor:default}
 .week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));padding:var(--space-group) 0 var(--space-inset);gap:var(--space-inline)}
-.day{display:flex;flex-direction:column;justify-content:center;align-items:center;gap:var(--space-3xs);position:relative;border-radius:13px;min-height:74px;line-height:1.4;color:var(--color-muted)}
-.day>span{font-size:var(--s13)}.day b{font-size:var(--s22);font-weight:580;color:var(--color-ink)}
-.day i{position:absolute;width:4px;height:4px;border-radius:50%;bottom:6px;background:transparent}
-.day i.dot{background:currentColor}
+.date-type{display:flex;flex-direction:column;justify-content:center;align-items:center;gap:var(--space-3xs);position:relative;border-radius:13px;min-height:74px;line-height:1.4;color:var(--color-muted)}
+.date-type>span{font-size:var(--s13)}.date-type b{font-size:var(--s22);font-weight:580;color:var(--color-ink)}
+.date-type i{position:absolute;width:4px;height:4px;border-radius:50%;bottom:6px;background:transparent}
+.date-type i.dot{background:currentColor}
 .day.today:not(.selected) b{color:var(--color-accent);text-decoration:underline;text-underline-offset:3px}
 .day.selected{color:var(--color-accent-ink);background:var(--color-accent)}
 .day.selected b{color:inherit}
@@ -181,7 +184,9 @@ details>summary{cursor:pointer;min-height:38px;padding:var(--space-xs) 0;font-si
 details[open]>summary{margin-bottom:var(--space-control)}details .field+.field{margin-top:var(--space-compact)}
 details+details{border-top:1px solid var(--thin)}
 dialog{position:fixed;width:min(552px,calc(100% - 28px));max-width:100%;max-height:88dvh;padding:0;border:none;background:var(--canvas);color:var(--color-ink);border-radius:20px;box-shadow:var(--elevation);overflow:hidden}
-dialog[open]{display:flex;flex-direction:column}
+dialog{flex-direction:column}
+@media(min-width:761px){dialog.editor{max-height:calc(100dvh - 44px)}}
+dialog[open]{display:flex}
 @keyframes arrive{from{opacity:0;transform:translateY(9px)}to{opacity:1;transform:translateY(0)}}
 dialog::backdrop{background:var(--backdrop)}
 dialog.wide{width:min(790px,calc(100% - 28px))}dialog.compact{width:min(430px,calc(100% - 28px))}dialog.compact p{white-space:pre-line}
@@ -241,7 +246,7 @@ dialog.wide{width:min(790px,calc(100% - 28px))}dialog.compact{width:min(430px,ca
  .palette{min-width:0;width:38px;padding:0;justify-content:center;background:transparent}.palette span,.top-save{display:none}
  .topbar{gap:var(--space-region)}.topbar nav{gap:var(--space-inset)}.home-top,.home-flow,.double{grid-template-columns:minmax(0,1.3fr) minmax(274px,1fr)}
  .day-empty{gap:var(--space-sm);flex-wrap:wrap}.day-empty .btn{margin-left:0}.agenda-title{gap:var(--space-xs)}.agenda-card{padding-inline:var(--space-inset)}
- .day{min-height:66px}.day b{font-size:var(--s20)}.scenic-caption{gap:var(--space-sm)}.scene-name strong{font-size:var(--s22)}
+ .date-type{min-height:66px}.date-type b{font-size:var(--s20)}.scenic-caption{gap:var(--space-sm)}.scene-name strong{font-size:var(--s22)}
  .photo-action{padding:var(--space-xs) var(--space-control);font-size:var(--s13)}.quickbar{padding-block:var(--space-control)}.shortcut{flex-direction:column;font-size:var(--s13);gap:var(--space-2xs)}.subnav{gap:var(--space-group)}
  .calendar-grid{display:none}.mobile-week{display:block}
 }
@@ -258,7 +263,7 @@ dialog.wide{width:min(790px,calc(100% - 28px))}dialog.compact{width:min(430px,ca
  .home-top,.home-flow,.double{grid-template-columns:minmax(0,1fr)}
  #scenic{min-height:192px}.scenic-nav{top:12px;right:13px}.scenic-caption{padding:var(--space-inset)}.scene-name strong{font-size:var(--s24)}.scene-name{gap:var(--space-3xs)}
  .agenda-card{min-height:auto;padding:var(--space-md) var(--space-md) var(--space-compact)}.agenda-title>.bare{font-size:var(--s17)}
- .week{padding:var(--space-compact) 0 var(--space-sm);gap:var(--space-2xs)}.day{min-height:65px;gap:var(--space-3xs);border-radius:11px}.day>span{font-size:var(--s12)}.day b{font-size:var(--s19)}
+ .week{padding:var(--space-compact) 0 var(--space-sm);gap:var(--space-2xs)}.date-type{min-height:65px;gap:var(--space-3xs);border-radius:11px}.date-type>span{font-size:var(--s12)}.date-type b{font-size:var(--s19)}
  .day-empty{min-height:80px;padding:var(--space-md) 0 var(--space-3xs);flex-wrap:nowrap;justify-content:space-between}.day-empty .muted{font-size:var(--s13)}.day-empty h3{font-size:var(--s15);margin-bottom:var(--space-3xs)}.day-empty .btn{font-size:var(--s13);padding:var(--space-xs) var(--space-sm)}
  .quickbar{position:relative;min-height:auto;padding:var(--space-control) var(--space-2xs);gap:var(--space-3xs)}
  .shortcuts{grid-auto-flow:row;grid-template-columns:repeat(3,minmax(0,1fr));row-gap:var(--space-2xs)}
@@ -280,7 +285,7 @@ dialog.wide{width:min(790px,calc(100% - 28px))}dialog.compact{width:min(430px,ca
 @media(max-width:385px){
  :root{--gutter:13px;--panel-pad:15px}
  .agenda-card{padding:var(--space-compact)}.agenda-title>.bare{font-size:var(--s16)}.agenda-title{gap:var(--space-2xs)}.pager{gap:0}.day-empty .btn{padding:var(--space-inline) var(--space-control)}.day-empty .btn svg{display:none}
- .day{min-height:61px}.day i{bottom:4px}.day-empty{gap:var(--space-xs)}.day-empty .muted{font-size:var(--s12)}.day-empty h3{font-size:var(--s14)}
+ .date-type{min-height:61px}.date-type i{bottom:4px}.day-empty{gap:var(--space-xs)}.day-empty .muted{font-size:var(--s12)}.day-empty h3{font-size:var(--s14)}
  .weather .icon{width:17px}.weather .vline+span{display:none}.today-heading{gap:var(--space-xs)}.today-heading h1{font-size:var(--s24)}.today-heading>span{font-size:var(--s13)}
  .pick{padding:var(--space-inline) var(--space-control)}.controls{gap:var(--space-inline)}.page-heading h1{font-size:var(--s24)}.page-heading .btn{padding:var(--space-xs) var(--space-control)}
  .scene-name strong{font-size:var(--s22)}.scenic-caption{padding:var(--space-md)}.scene-name span{font-size:var(--s12)}.formend{gap:var(--space-xs)}.period-editor{grid-template-columns:46px minmax(0,1fr) auto minmax(0,1fr)}

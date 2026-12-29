@@ -93,6 +93,7 @@ function paint(opts={}){
  const main=oldMain
  document.documentElement.dataset.theme=db.profile.theme||'light'
  document.body.dataset.view=rt.view
+ document.body.dataset.tab=rt.tab
  document.body.classList.toggle('dense',db.profile.compact)
  document.title=titles[rt.view]+' · 深理日常'
  updateShell()

@@ -418,7 +418,9 @@ class _DailyAppState extends State<DailyApp> with WidgetsBindingObserver {
               },
               child: const Text('重新打开'),
             ),
-          ] else
+          ] else if (MediaQuery.disableAnimationsOf(c))
+            const Text('正在打开本机资料')
+          else
             const SizedBox(
               width: 22,
               height: 22,
@@ -451,6 +453,7 @@ class _DailyAppState extends State<DailyApp> with WidgetsBindingObserver {
       theme: dayTheme,
       darkTheme: nightTheme,
       themeMode: night ? ThemeMode.dark : ThemeMode.light,
+      themeAnimationDuration: motionTime(context, slideTime),
       locale: const Locale('zh', 'CN'),
       supportedLocales: const [Locale('zh', 'CN')],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
@@ -558,14 +561,16 @@ class _DailyAppState extends State<DailyApp> with WidgetsBindingObserver {
                       AbsorbPointer(
                         child: ColoredBox(
                           color: Theme.of(c).scaffoldBackgroundColor,
-                          child: const Center(
-                            child: SizedBox.square(
-                              dimension: 24,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2,
-                                semanticsLabel: '正在打开页面',
-                              ),
-                            ),
+                          child: Center(
+                            child: MediaQuery.disableAnimationsOf(c)
+                                ? const Text('正在打开页面')
+                                : const SizedBox.square(
+                                    dimension: 24,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                      semanticsLabel: '正在打开页面',
+                                    ),
+                                  ),
                           ),
                         ),
                       ),
@@ -579,6 +584,7 @@ class _DailyAppState extends State<DailyApp> with WidgetsBindingObserver {
                         border: Border(top: BorderSide(color: edge(c))),
                       ),
                       child: NavigationBar(
+                        animationDuration: motionTime(c, slideTime),
                         selectedIndex: tab,
                         onDestinationSelected: (i) => setState(() => tab = i),
                         destinations: const [

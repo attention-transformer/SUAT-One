@@ -54,6 +54,8 @@ void main() {
     double scale = 1,
     bool night = false,
     bool empty = false,
+    bool reduced = false,
+    DailyData? override,
     OpenTools? onOpen,
   }) async {
     t.view.devicePixelRatio = 1;
@@ -69,12 +71,13 @@ void main() {
         home: MediaQuery(
           data: MediaQueryData(
             size: Size(width, 844),
+            disableAnimations: reduced,
             textScaler: TextScaler.linear(scale),
           ),
           child: Scaffold(
             body: Dashboard(
               now: now,
-              data: empty ? const DailyData() : sample,
+              data: override ?? (empty ? const DailyData() : sample),
               tab: tab,
               select: (_) {},
               open:
@@ -148,7 +151,7 @@ void main() {
   });
   testWidgets('切换日期和周次', (t) async {
     await show(t, 1);
-    await t.tap(find.text('30'));
+    await t.tap(find.byKey(const ValueKey('day-2026-12-30')));
     await t.pumpAndSettle();
     expect(find.text('示例期末考试'), findsOneWidget);
     await t.tap(find.byTooltip('下一周'));
@@ -157,5 +160,92 @@ void main() {
     await t.tap(find.text('回到今天'));
     await t.pumpAndSettle();
     expect(find.textContaining('未来技术'), findsOneWidget);
+  });
+  test('周日期上的数量和逐日课程一致，跨午夜结束不产生多余的点', () {
+    final loaded = DailyData.from({
+      'events': [
+        {
+          'date': '2026-12-27',
+          'endDate': '2026-12-30',
+          'end': '00:00',
+          'kind': '课程',
+        },
+        {'date': '2026-12-28', 'kind': '待办'},
+        {'date': '2026-12-30', 'endDate': '2027-01-08', 'kind': '考试'},
+        {'date': '2027-01-05', 'kind': '考试'},
+      ],
+    });
+    final start = monday(now);
+    final counts = loaded.classCounts(start);
+    expect(counts, List.filled(7, 1));
+    for (int i = 0; i < 7; i++) {
+      expect(
+        counts[i],
+        loaded.on(start.add(Duration(days: i)), classes: true).length,
+      );
+    }
+  });
+
+  for (final reduced in [true, false]) {
+    testWidgets('滑动跟手、取消、反向和慢速换周，减少动态效果 $reduced', (t) async {
+      await show(t, 1, width: 360, night: !reduced, reduced: reduced);
+      final day = find.byKey(const ValueKey('day-2026-12-30'));
+      final start = t.getCenter(day);
+      final gesture = await t.startGesture(start);
+      await gesture.moveBy(const Offset(-25, 0));
+      await t.pump();
+      await gesture.moveBy(const Offset(-55, 0));
+      await t.pump();
+      expect(t.getCenter(day).dx, closeTo(start.dx - (reduced ? 0 : 80), 1));
+      await gesture.moveBy(const Offset(114, 0));
+      await t.pump();
+      expect(t.getCenter(day).dx, closeTo(start.dx + (reduced ? 0 : 34), 1));
+      await gesture.cancel();
+      await t.pumpAndSettle();
+      expect(t.getCenter(day), start);
+      expect(find.byKey(const ValueKey('day-2026-12-23')), findsNothing);
+      await t.timedDrag(
+        day,
+        const Offset(-90, 0),
+        const Duration(milliseconds: 800),
+      );
+      await t.pumpAndSettle();
+      expect(day, findsNothing);
+      expect(find.byKey(const ValueKey('day-2027-01-06')), findsOneWidget);
+      await t.tap(find.byTooltip('上一周'));
+      await t.pumpAndSettle();
+      expect(day, findsOneWidget);
+      expect(t.takeException(), isNull);
+    });
+  }
+  testWidgets('松手后再次操作取消上一周动画，不会二次换周', (t) async {
+    await show(t, 1);
+    await t.timedDrag(
+      find.byKey(const ValueKey('day-2026-12-31')),
+      const Offset(-110, 0),
+      const Duration(milliseconds: 350),
+    );
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 35));
+    await t.tap(find.byTooltip('上一周'));
+    await t.pumpAndSettle();
+    expect(find.byKey(const ValueKey('day-2026-12-21')), findsOneWidget);
+    expect(find.byKey(const ValueKey('day-2027-01-04')), findsNothing);
+  });
+
+  testWidgets('旧学期空白时直达日期设置，仍可查看先前的课程', (t) async {
+    String latest = '';
+    await show(
+      t,
+      1,
+      override: const DailyData(termEnd: '2026-11-30'),
+      onOpen: (route, {date, event, news, action, importKind, add = false}) {
+        latest = '$route|$action';
+      },
+    );
+    await t.tap(find.text('请核对新学期日期'));
+    expect(latest, 'study/week|term');
+    await t.tap(find.text('整周课表'));
+    expect(latest, 'study/week|null');
   });
 }

@@ -5,6 +5,10 @@ const jade = Color(0xff116550),
     ink = Color(0xff192c27);
 const curve = BorderRadius.all(Radius.circular(18));
 const figures = [FontFeature.tabularFigures()];
+const feedbackTime = Duration(milliseconds: 90);
+const slideTime = Duration(milliseconds: 140);
+Duration motionTime(BuildContext c, Duration time) =>
+    MediaQuery.maybeDisableAnimationsOf(c) == true ? Duration.zero : time;
 Color accent(BuildContext c) => Theme.of(c).colorScheme.primary;
 Color muted(BuildContext c) => Theme.of(c).colorScheme.onSurfaceVariant;
 Color sheet(BuildContext c) => Theme.of(c).colorScheme.surface;

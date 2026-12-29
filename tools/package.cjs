@@ -148,11 +148,11 @@ if(!quick){
  ...fileList('public/app',/\.mjs$/),...fileList('server',/\.(cjs|txt)$/),
  ...fileList('tests',/\.test\.cjs$/),...fileList('shipping',/\.(cmd|js)$/),
  ...fileList('tools',/^(?:build|package|project-index|release-files|browser-kit|academic-fixture|test-[a-z-]+|check-feed|check-stops|check-release|check-android|mobile-icons|snapshot|source-report|import-transit|import-directory|review-sources)\.cjs$/),
- ...fileList('docs',/\.(md|txt)$/),'package.json','package-lock.json','.gitignore','.gitattributes','README.md','PRODUCT.md','DESIGN.md','三维校园接口交接.md']
+ ...fileList('docs',/\.(md|txt)$/),'docs/Beta4性能样本.json','package.json','package-lock.json','.gitignore','.gitattributes','README.md','PRODUCT.md','DESIGN.md','三维校园接口交接.md']
  const dev=Object.fromEntries(devFiles.map(k=>[k,read(k)]))
  dev['NOTICE.txt']=notices(true)
  archive(source,dev,'SUAT-One')
- for(const name of ['公开来源核对表.md','移动服务部署.md','验收说明.md','2.0版本对照.md',...screenshots])put(name,read('docs/'+name))
+ for(const name of ['公开来源核对表.md','移动服务部署.md','验收说明.md','2.0版本对照.md','Beta4优化记录.md',...screenshots])put(name,read('docs/'+name))
  const android=process.argv.includes('--with-android')
  if(android)for(const [arch,name] of apks)put(name,read('mobile/build/app/outputs/flutter-apk/app-'+arch+'-release.apk'))
  const delivered=expected(android)

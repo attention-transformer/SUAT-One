@@ -21,10 +21,10 @@ const screenshots=[
  "实测截图/12-表单保护.png"
 ]
 const expected=android=>['深理日常-Windows.zip','深理日常-手机网页.zip','深理日常-离线版.html','深理日常-源码.zip',hubName+'.zip',
- ...(android?apks.map(([,name])=>name):[]),'使用说明.txt','公开来源核对表.md','验收说明.md','移动服务部署.md','2.0版本对照.md',...screenshots]
+ ...(android?apks.map(([,name])=>name):[]),'使用说明.txt','公开来源核对表.md','验收说明.md','移动服务部署.md','2.0版本对照.md','Beta4优化记录.md',...screenshots]
 // Explicit paths, including Gradle wrapper binaries, but never local SDK,
 // IDE, signing, simulator, environment files or developer-generated Xcode files.
-function sourcePaths(){
+function sourcePaths(root=process.cwd()){
  const files=['.gitignore','analysis_options.yaml','pubspec.lock','pubspec.yaml','README.md',
   'android/.gitignore','android/build.gradle.kts','android/app/build.gradle.kts','android/settings.gradle.kts',
   'android/gradle.properties','android/gradlew','android/gradlew.bat','android/gradle/wrapper/gradle-wrapper.properties','android/gradle/wrapper/gradle-wrapper.jar',
@@ -37,14 +37,14 @@ function sourcePaths(){
   ...['ios/Runner.xcodeproj','ios/Runner.xcworkspace'].map(p=>[p,/^(?:project\.pbxproj|(?:project\.xcworkspace\/)?(?:contents\.xcworkspacedata|xcshareddata\/(?:IDEWorkspaceChecks\.plist|WorkspaceSettings\.xcsettings|xcschemes\/Runner\.xcscheme)))$/])
  ]
  for(const [dir,re] of rules){
-  const full=path.resolve('mobile',dir)
+  const full=path.resolve(root,'mobile',dir)
   for(const e of fs.readdirSync(full,{recursive:true,withFileTypes:true})){
    if(!e.isFile())continue
    const rel=path.relative(full,path.join(e.parentPath,e.name)).split(path.sep).join('/')
    if(re.test(rel))files.push(dir+'/'+rel)
   }
  }
- for(const file of files)assert(!file.includes('..')&&fs.lstatSync(path.resolve('mobile',file)).isFile(),file)
+ for(const file of files)assert(!file.includes('..')&&fs.lstatSync(path.resolve(root,'mobile',file)).isFile(),file)
  return files.map(p=>'mobile/'+p).sort()
 }
 module.exports={apks,expected,hubName,sourcePaths,screenshots}

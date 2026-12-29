@@ -172,16 +172,26 @@ form[data-form=chooseHours]+*,.phone-updates .dialog-body>p+p,.phone-updates .mi
 @media(max-width:420px){.merge-field{grid-template-columns:minmax(0,1fr)}}
 @media(min-width:941px){.week-window{display:none}}
 
-/* Selection moves inside the same week. All seven dates stay put. */
-.week{position:relative;--day-gap:var(--space-inline);column-gap:var(--day-gap)}
-@media(max-width:760px){.week{--day-gap:var(--space-2xs)}}
-.week[style]::before{
- content:"";position:absolute;inset:0;grid-area:1/1/2/2;border-radius:13px;
- background:var(--color-accent);box-shadow:var(--key-highlight);pointer-events:none;
- transform:translateX(calc(var(--day-index) * (100% + var(--day-gap))))
+/* Move one clipped layer. Each date keeps its position and contrast, even mid-flight. */
+.week-ink{display:none}
+@media(prefers-reduced-motion:no-preference) and (forced-colors:none){
+ @supports (clip-path:inset(0 round 1px)){
+  .week{position:relative;--day-gap:var(--space-inline);column-gap:var(--day-gap)}
+  .week-ink{
+   --step:calc((100% + var(--day-gap)) / 7);
+   display:grid;position:absolute;inset:0;grid-area:1/1/2/-1;
+   grid-template-columns:inherit;column-gap:inherit;pointer-events:none;user-select:none;
+   background:var(--color-accent);
+   clip-path:inset(0 calc((6 - var(--day-index)) * var(--step)) 0 calc(var(--day-index) * var(--step)) round var(--day-radius,13px));
+   transition:clip-path var(--dur-slide) var(--ease-out)
+  }
+  .week-ink .date-type,.week-ink b{color:var(--color-accent-ink)}
+  .week .day.selected{background:transparent;box-shadow:none;color:var(--color-muted)}
+  .week .day.selected b{color:var(--color-ink)}
+  @media(max-width:760px){.week{--day-gap:var(--space-2xs);--day-radius:11px}}
+ }
 }
-.week[style]>.day.selected{background:transparent;box-shadow:none}
-@media(max-width:760px){.week[style]::before{border-radius:11px}}
+@media(forced-colors:active){.day.selected{outline:2px solid Highlight;outline-offset:-3px}}
 #announcer:not(.active){opacity:0;transform:translate(-50%,4px)}
 button[aria-busy=true]{cursor:progress}
 button[aria-busy=true]>.icon{opacity:.65}
@@ -192,12 +202,11 @@ button[aria-busy=true]::before{
 button[aria-busy=true]:has(>.icon)::before{margin:0}
 button[aria-busy=true]>.icon{display:none}
 @media(prefers-reduced-motion:no-preference){
- .week[style]::before{transition:transform var(--dur-slide) var(--ease-out)}
  :is(.day,.month-day,.week-title,.week-cell,.pick,.btn,.ib,.tab,.navlink,.shortcut,.palette,.link,.weather,.marked){
   transition:background-color var(--dur-micro) var(--ease-out),color var(--dur-fade) var(--ease-out),opacity var(--dur-fade) var(--ease-out)
  }
- .week .day{transition:color var(--dur-micro) var(--ease-out)}
- .day b,.rowtext strong,.pick,.navlink>.icon{transition:color var(--dur-fade) var(--ease-out)}
+ .week .day{transition:background-color var(--dur-micro) var(--ease-out)}
+ .rowtext strong,.pick,.navlink>.icon{transition:color var(--dur-fade) var(--ease-out)}
  .ib>.icon,.btn>.icon,.shortcut>.icon,.navlink>.icon{
   transition:transform var(--dur-micro) var(--ease-out),fill var(--dur-fade) var(--ease-out),stroke-width var(--dur-fade) var(--ease-out)
  }

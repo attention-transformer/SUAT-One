@@ -53,6 +53,7 @@ async function test({create,browser}){
     if(m.type==='education')window.picked=m.kind
     if(m.type==='home')window.homes=(window.homes||0)+1
     if(m.type==='data')window.summary=m
+    if(m.type==='document')window.exportResult={size:m.content.length,name:m.name}
    }}
   })
   await signIn('courses')
@@ -91,6 +92,18 @@ async function test({create,browser}){
   await p.evaluate(()=>window.suatPhone({type:'dismiss'}))
   await noDialog()
   assert.equal(await p.evaluate(()=>window.homes),2)
+  await p.evaluate(()=>window.suatPhone({type:'route',route:'study/week',action:'term',serial:91}))
+  await top().locator('form[data-form=termEditor]').waitFor()
+  await close();await noDialog()
+  await go('me/settings')
+  await click('backup')
+  await top().locator('[name=encrypt]').uncheck()
+  await ui.send('backup');await noDialog()
+  const sent=await p.evaluate(()=>window.exportResult)
+  assert(sent.size>100&&sent.name.endsWith('.json'))
+  assert.doesNotMatch(await p.locator('body').innerText(),/备份已生成|文件已导出/)
+  await p.evaluate(()=>window.suatPhone({type:'notify',message:'文件已导出'}))
+  await p.getByText('文件已导出',{exact:true}).waitFor()
   const seen=[]
   await p.route('**/__public/*',route=>{
    const id=new URL(route.request().url()).pathname.split('/').at(-1)

@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'palette.dart';
 import 'schedule.dart';
+import 'week_strip.dart';
 
 typedef OpenTools = void Function(
   String route, {
@@ -74,110 +75,119 @@ class _DashboardState extends State<Dashboard> {
       3 => inbox(c),
       _ => mine(c),
     };
-    return RefreshIndicator(
-      onRefresh: widget.refresh,
-      child: ListView(
-        key: PageStorageKey('tab${widget.tab}'),
-        padding: EdgeInsets.fromLTRB(
-          MediaQuery.sizeOf(c).width < 360 ? 14 : 20,
-          14,
-          MediaQuery.sizeOf(c).width < 360 ? 14 : 20,
-          32,
-        ),
-        physics: const AlwaysScrollableScrollPhysics(),
-        children:
-            [
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.center,
-                    children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            if (widget.tab == 0)
-                              Padding(
-                                padding: const EdgeInsets.only(bottom: 3),
+    final duration = motionTime(c, feedbackTime);
+    return TweenAnimationBuilder<double>(
+      key: ValueKey(widget.tab),
+      duration: duration,
+      tween: Tween(begin: duration == Duration.zero ? 1 : .86, end: 1),
+      curve: Curves.easeOutCubic,
+      builder: (context, value, child) => Opacity(opacity: value, child: child),
+      child: RefreshIndicator(
+        onRefresh: widget.refresh,
+        child: ListView(
+          key: PageStorageKey('tab${widget.tab}'),
+          padding: EdgeInsets.fromLTRB(
+            MediaQuery.sizeOf(c).width < 360 ? 14 : 20,
+            14,
+            MediaQuery.sizeOf(c).width < 360 ? 14 : 20,
+            32,
+          ),
+          physics: const AlwaysScrollableScrollPhysics(),
+          children:
+              [
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              if (widget.tab == 0)
+                                Padding(
+                                  padding: const EdgeInsets.only(bottom: 3),
+                                  child: Text(
+                                    [
+                                      fmtDay(now),
+                                      weekday(now),
+                                      if (week.isNotEmpty) week,
+                                    ].join('  ·  '),
+                                    style: sub(c),
+                                  ),
+                                ),
+                              Semantics(
+                                header: true,
                                 child: Text(
-                                  [
-                                    fmtDay(now),
-                                    weekday(now),
-                                    if (week.isNotEmpty) week,
-                                  ].join('  ·  '),
-                                  style: sub(c),
+                                  titles[widget.tab],
+                                  style: strong(29),
                                 ),
                               ),
-                            Semantics(
-                              header: true,
-                              child: Text(
-                                titles[widget.tab],
-                                style: strong(29),
-                              ),
+                            ],
+                          ),
+                        ),
+                        if (widget.tab != 4)
+                          IconButton(
+                            tooltip: '搜索校园',
+                            icon: const Icon(Icons.search_rounded),
+                            onPressed: () => open('home', action: 'search'),
+                          ),
+                        if (widget.tab == 0 || widget.tab == 1)
+                          IconButton.filled(
+                            tooltip: '新建日程',
+                            onPressed: () => open(
+                              'study/agenda',
+                              add: true,
+                              date: keyOf(widget.tab == 1 ? selected : now),
                             ),
-                          ],
-                        ),
-                      ),
-                      if (widget.tab != 4)
-                        IconButton(
-                          tooltip: '搜索校园',
-                          icon: const Icon(Icons.search_rounded),
-                          onPressed: () => open('home', action: 'search'),
-                        ),
-                      if (widget.tab == 0 || widget.tab == 1)
-                        IconButton.filled(
-                          tooltip: '新建日程',
-                          onPressed: () => open(
-                            'study/agenda',
-                            add: true,
-                            date: keyOf(widget.tab == 1 ? selected : now),
+                            icon: const Icon(Icons.add_rounded),
+                            style: IconButton.styleFrom(
+                              minimumSize: const Size(48, 48),
+                            ),
                           ),
-                          icon: const Icon(Icons.add_rounded),
-                          style: IconButton.styleFrom(
-                            minimumSize: const Size(48, 48),
+                        if (widget.tab == 4)
+                          IconButton(
+                            tooltip: '设置与备份',
+                            onPressed: () => open('me/settings'),
+                            icon: const Icon(Icons.settings_outlined),
                           ),
-                        ),
-                      if (widget.tab == 4)
-                        IconButton(
-                          tooltip: '设置与备份',
-                          onPressed: () => open('me/settings'),
-                          icon: const Icon(Icons.settings_outlined),
-                        ),
-                    ],
-                  ),
-                  spacer(18),
-                  if (data.mode.isNotEmpty && data.mode != '本机数据库')
-                    note(c, '当前使用${data.mode}。请先导出一份备份，避免丢失更改。'),
-                  if (['请核对冲突', '稍后重试'].contains(data.sync)) ...[
-                    block(c, [
-                      cell(
-                        c,
-                        Icons.sync_problem_outlined,
-                        '同步${data.sync}',
-                        () => open('me/connect'),
-                        subtitle: '本机修改已保留，点击查看详情。',
-                      ),
-                    ]),
-                    spacer(),
-                  ],
-                  ...list,
-                ]
-                .map(
-                  (w) => Align(
-                    alignment: Alignment.topCenter,
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 760),
-                      child: SizedBox(width: double.infinity, child: w),
+                      ],
                     ),
-                  ),
-                )
-                .toList(),
+                    spacer(18),
+                    if (data.mode.isNotEmpty && data.mode != '本机数据库')
+                      note(c, '当前使用${data.mode}。请先导出一份备份，避免丢失更改。'),
+                    if (['请核对冲突', '稍后重试'].contains(data.sync)) ...[
+                      block(c, [
+                        cell(
+                          c,
+                          Icons.sync_problem_outlined,
+                          '同步${data.sync}',
+                          () => open('me/connect'),
+                          subtitle: '本机修改已保留，点击查看详情。',
+                        ),
+                      ]),
+                      spacer(),
+                    ],
+                    ...list,
+                  ]
+                  .map(
+                    (w) => Align(
+                      alignment: Alignment.topCenter,
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 760),
+                        child: SizedBox(width: double.infinity, child: w),
+                      ),
+                    ),
+                  )
+                  .toList(),
+        ),
       ),
     );
   }
 
   List<Widget> today(BuildContext c) {
     final current = data.on(now);
-    final next = data.ahead(now).firstOrNull;
-    final exams = data.ahead(now).where((e) => e.kind == '考试').toList();
+    final ahead = data.ahead(now);
+    final next = ahead.firstOrNull;
+    final exams = ahead.where((e) => e.kind == '考试').toList();
     return [
       focus(c, next),
       spacer(12),
@@ -462,8 +472,10 @@ class _DashboardState extends State<Dashboard> {
   }
 
   List<Widget> study(BuildContext c) {
-    final start = monday(selected);
-    final days = List.generate(7, (i) => start.add(Duration(days: i)));
+    final expired =
+        data.termEnd.isNotEmpty &&
+        keyOf(now).compareTo(data.termEnd) > 0 &&
+        keyOf(selected).compareTo(data.termEnd) > 0;
     final current = keyOf(now) == keyOf(selected);
     final courses = data.on(selected, classes: true);
     final exams = data.events.where((e) => e.kind == '考试').toList();
@@ -482,6 +494,7 @@ class _DashboardState extends State<Dashboard> {
                   selected: i == panel,
                   child: TextButton(
                     style: TextButton.styleFrom(
+                      animationDuration: motionTime(c, slideTime),
                       backgroundColor: panel == i ? accent(c) : sheet(c),
                       foregroundColor: panel == i
                           ? Theme.of(c).colorScheme.onPrimary
@@ -528,33 +541,13 @@ class _DashboardState extends State<Dashboard> {
               ],
             ),
           ),
-          GestureDetector(
-            onHorizontalDragEnd: (details) {
-              if ((details.primaryVelocity ?? 0).abs() > 180) {
-                shift(details.primaryVelocity! < 0 ? 7 : -7);
-              }
-            },
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
-              child: Row(
-                children: [
-                  for (final day in days)
-                    Expanded(
-                      child: Semantics(
-                        button: true,
-                        selected: keyOf(day) == keyOf(selected),
-                        label:
-                            '${fmtDay(day)} ${weekday(day)}，${data.on(day, classes: true).length} 项',
-                        excludeSemantics: true,
-                        child: InkWell(
-                          borderRadius: BorderRadius.circular(12),
-                          onTap: () => setState(() => selected = day),
-                          child: dayCell(c, day),
-                        ),
-                      ),
-                    ),
-                ],
-              ),
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
+            child: WeekStrip(
+              data: data,
+              now: now,
+              selected: selected,
+              onSelect: (date) => setState(() => selected = date),
             ),
           ),
         ]),
@@ -573,9 +566,15 @@ class _DashboardState extends State<Dashboard> {
                   cell(
                     c,
                     Icons.calendar_today_outlined,
-                    '尚无课程或考试',
-                    () => open('study/week', date: keyOf(selected)),
-                    subtitle: '打开周课表添加或调整课程',
+                    expired ? '请核对新学期日期' : '尚无课程或考试',
+                    () => open(
+                      'study/week',
+                      date: keyOf(selected),
+                      action: expired ? 'term' : null,
+                    ),
+                    subtitle: expired
+                        ? '已设学期截至 ${data.termEnd}，点此调整'
+                        : '打开周课表添加或调整课程',
                   ),
                 ]
               : courses.map((e) => record(c, e)).toList(),
@@ -591,7 +590,7 @@ class _DashboardState extends State<Dashboard> {
           cell(
             c,
             Icons.meeting_room_outlined,
-            '查教室排课',
+            '教室与自习',
             () => open('study/rooms', date: keyOf(selected)),
           ),
           cell(
@@ -721,48 +720,6 @@ class _DashboardState extends State<Dashboard> {
     ];
   }
 
-  Widget dayCell(BuildContext c, DateTime d) {
-    final busy = data.on(d, classes: true).isNotEmpty;
-    final isToday = keyOf(d) == keyOf(now);
-    final picked = keyOf(d) == keyOf(selected);
-    final color = picked
-        ? Theme.of(c).colorScheme.onPrimary
-        : isToday
-        ? accent(c)
-        : Theme.of(c).colorScheme.onSurface;
-    return Ink(
-      decoration: BoxDecoration(
-        color: picked ? accent(c) : null,
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 10),
-        child: Column(
-          children: [
-            Text(
-              isToday ? '今' : weekday(d).substring(1),
-              style: sub(c).copyWith(color: picked ? color : muted(c)),
-            ),
-            spacer(4),
-            FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Text('${d.day}', style: strong(17, color: color)),
-            ),
-            spacer(5),
-            Container(
-              width: 4,
-              height: 4,
-              decoration: BoxDecoration(
-                color: busy ? (picked ? color : accent(c)) : Colors.transparent,
-                shape: BoxShape.circle,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
   Widget stat(BuildContext c, String name, String value) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
@@ -783,9 +740,9 @@ class _DashboardState extends State<Dashboard> {
       cell(
         c,
         Icons.meeting_room_outlined,
-        '查教室',
+        '教室与自习',
         () => open('study/rooms'),
-        subtitle: '按教学楼和时段筛选排课记录',
+        subtitle: '讨论室预约、书院入口与教室排课',
       ),
       cell(
         c,

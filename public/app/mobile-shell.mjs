@@ -70,7 +70,7 @@ export function launchPhone(){
    requestAnimationFrame(()=>requestAnimationFrame(()=>bridge({type:'routeReady',serial:cmd.serial})))
    if(cmd.news&&rt.feed.some(v=>v.id===cmd.news))return emit('news',cmd.news)
    if(cmd.import)return emit('import',['课程','考试','成绩'].includes(cmd.import)?cmd.import:'课程')
-   if(['search','interests','sports','phoneNews','education'].includes(cmd.action))return emit(cmd.action)
+   if(['search','interests','sports','phoneNews','education','term'].includes(cmd.action))return emit(cmd.action)
    if(cmd.event&&db.events.some(v=>v.id===cmd.event))emit('event',cmd.event)
    else if(cmd.add)emit('new','',date?{date,kind:'待办'}:{kind:'待办'})
   },90)
@@ -79,10 +79,14 @@ export function launchPhone(){
 }
 export async function sendDocument(name,blob){
  try{
-  if(blob.size>32*1024*1024)throw Error('手机单次导出上限为 32 MB，请减少备份范围。')
-  const reader=new FileReader()
-  reader.onload=()=>bridge({type:'document',name,content:String(reader.result).split(',')[1]})
-  reader.onerror=()=>toast('无法准备导出文件。')
-  reader.readAsDataURL(blob)
- }catch(e){toast(e.message)}
+  if(blob.size>32*1024*1024)throw Error('手机单次导出上限为 32 MB。请保留原文件并减少备份范围。')
+  const content=await new Promise((resolve,reject)=>{
+   const reader=new FileReader()
+   reader.onload=()=>resolve(String(reader.result).split(',')[1])
+   reader.onerror=reader.onabort=()=>reject(Error('无法准备导出文件。'))
+   reader.readAsDataURL(blob)
+  })
+  bridge({type:'document',name,content})
+  return true // The system picker confirms the final write.
+ }catch(error){toast(error.message||'无法准备导出文件。','error-toast');return false}
 }

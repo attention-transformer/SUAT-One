@@ -59,15 +59,21 @@ export function showNews(key){
  ${refs[n.source]?`<div class="references">${reference(n.source,'external','查看来源栏目')}</div>`:''}`)
 }
 export function interested(n){return followsItem(n,db.profile)}
-function dayList(d){
+const emptyDayLabel=d=>d===today()?'今天还没有安排':'这天还没有安排'
+function dayList(d,empty){
  const set=scheduleOn(db.events,d),hasCourse=db.events.some(e=>e.kind==='课程')
  if(!set.length&&d===today()){
   const future=db.events.filter(e=>!e.done&&e.date>d&&['考试','课程'].includes(e.kind)).sort(eventSort)
   const first=future[0]
   if(first)return `<div class="day-list">${note('今天暂时没有安排。下一'+(first.kind==='考试'?'场考试':'节课')+'在'+relative(first.date)+'。','fine')}${eventRow(first,true)}${hasCourse?'':importBtn('导入课表','课程','btn')}</div>`
  }
- if(!set.length)return `<div class="day-empty">
- <div class="day-graphic">${icon('CalendarCheck',30)}</div><div><h3>${d===today()?'今天还没有安排':'这天还没有安排'}</h3>${note(hasCourse?'给自己留点时间，也可以添一条待办。':'导入课程后就能在这里查看。')}</div>${hasCourse?addBtn('添加待办','待办','btn'):importBtn('导入课表','课程','btn')}</div>`
+ if(!set.length&&empty?.dataset.course===String(hasCourse)){
+  const heading=$('h3',empty),label=emptyDayLabel(d)
+  if(heading.textContent!==label){heading.textContent=label;reveal(heading)}
+  return null
+ }
+ if(!set.length)return `<div class="day-empty" data-course="${hasCourse}">
+ <div class="day-graphic">${icon('CalendarCheck',30)}</div><div><h3>${emptyDayLabel(d)}</h3>${note(hasCourse?'给自己留点时间，也可以添一条待办。':'导入课程后就能在这里查看。')}</div>${hasCourse?addBtn('添加待办','待办','btn'):importBtn('导入课表','课程','btn')}</div>`
  const active=set.filter(e=>!e.done&&eventEnd(e)>Date.now())
  const next=active.length?active[0]:set[0],i=Math.max(0,set.indexOf(next))
  const rows=set.slice(i,i+3)
@@ -111,8 +117,8 @@ export function changeHomeDate(){
  $('.today-heading>span').innerHTML=dateLabel(date)
  chooseDay(card,date)
  const body=$('.day-content',card)
- body.innerHTML=dayList(date)
- reveal(body)
+ const html=dayList(date,$('.day-empty',body))
+ if(html!==null){body.innerHTML=html;reveal(body)}
  return true
 }
 export function home(){
