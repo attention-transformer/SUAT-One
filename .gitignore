@@ -43,3 +43,7 @@ mail-cache/
 wecom/
 headlines.json
 subscriptions-v1.json
+
+# Built from public/app and shared with all packages
+/public/one.js
+/交付-2.0-Beta4/

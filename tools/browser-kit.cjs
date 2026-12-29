@@ -1,9 +1,10 @@
-const {chromium,webkit}=require('playwright')
+const {chromium,webkit}=require('playwright-core')
 const fs=require('node:fs/promises'),path=require('node:path')
 const {pathToFileURL}=require('node:url')
 const assert=require('node:assert/strict')
 const caseRoot=path.resolve('work','check-browser',String(process.pid)+'-'+require('node:crypto').randomUUID())
 const root=process.env.TEST_ROOT?path.resolve(process.env.TEST_ROOT):path.resolve('.')
+if(!process.env.TEST_ROOT&&!process.env.TEST_FILE)require('./build.cjs').ensureWeb()
 const {serverFor}=require(path.join(root,'server/main.cjs'))
 const day=(n=0)=>new Date(Date.now()+28800000+86400000*n).toISOString().slice(0,10)
 const weather={at:Date.now(),current:{temperature_2m:21,weather_code:1,relative_humidity_2m:65,wind_speed_10m:8},daily:{time:Array.from({length:5},(_,i)=>day(i)),weather_code:[1,1,2,2,3],temperature_2m_min:[15,14,13,12,12],temperature_2m_max:[24,20,20,21,22],precipitation_probability_max:[10,0,30,20,5]}}

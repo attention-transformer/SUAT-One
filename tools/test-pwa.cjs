@@ -1,5 +1,5 @@
 'use strict'
-const {chromium,webkit}=require('playwright'),http=require('node:http'),path=require('node:path'),fs=require('node:fs/promises')
+const {chromium,webkit}=require('playwright-core'),http=require('node:http'),path=require('node:path'),fs=require('node:fs/promises')
 const assert=require('node:assert/strict')
 async function main(){
  const root=path.resolve(process.env.MOBILE||'交付-2.0/深理日常-手机网页')

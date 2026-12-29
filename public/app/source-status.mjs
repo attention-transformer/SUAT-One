@@ -1,4 +1,5 @@
 import {rt,db,refresh,loadWeather,onDevice} from './state.mjs'
+import {appVersion,appBuild,differentVersion} from './version.mjs'
 import {when} from './domain.mjs'
 import {$,btn,esc,register} from './ui.mjs'
 
@@ -22,11 +23,16 @@ function warning(k){
 export function refreshStatus(){
  if(!onDevice())return
  const main=$('#main'),host=$('#source-alerts')
- const html=relevant().map(warning).join('')
+ const service=rt.serviceVersion
+ const mismatch=rt.backend&&differentVersion(service)
+ const guidance=mismatch?'<div class="source-alert" data-version><span><strong>正在运行两个版本</strong>　界面 '+
+  esc(appVersion+' · '+appBuild)+'，本机服务 '+esc([service.version,service.build].filter(Boolean).join(' · '))+
+  '。先保存正在编辑的内容，再刷新页面。如果仍有提示，请在「我的」停止旧服务后重新启动新版。</span></div>':''
+ const html=guidance+relevant().map(warning).join('')
  if(!html)host?.remove()
  else if(!host){
   const el=document.createElement('div')
-  el.id='source-alerts';el.role='status';el.innerHTML=html
+  el.id='source-alerts';el.role='status';el.innerHTML=html;el.lastHTML=html
   const after=$('.subnav',main)||$('#home',main)
   if(after)after.after(el)
   else main.prepend(el)

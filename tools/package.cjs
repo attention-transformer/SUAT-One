@@ -43,9 +43,8 @@ const collect=(graph,kind)=>{
   if(!noticeFiles.has(key)||kind==='web')noticeFiles.set(key,{file:pkg+'/'+file,kind})
  }
 }
-const configs={bundle:true,write:false,metafile:true,charset:'utf8',legalComments:'eof'}
-const web=esbuild.buildSync({...configs,entryPoints:['public/app/main.mjs'],format:'iife',target:['chrome108','safari16'],minify:true})
-fs.writeFileSync('public/one.js',web.outputFiles[0].contents)
+const {buildWeb,configs}=require('./build.cjs')
+const web=buildWeb()
 const svr=esbuild.buildSync({...configs,entryPoints:['server/main.cjs'],platform:'node',format:'cjs',target:'node22',external:['playwright-core']})
 collect(web.metafile,'web');collect(svr.metafile,'node')
 for(const [title,file] of [
@@ -75,6 +74,7 @@ function buildMobileAssets(){
  return ['mobile/assets/academic-reader.js',...Object.keys(bundle).map(p=>'mobile/assets/campus/'+p)]
 }
 const assets=buildMobileAssets()
+assert.equal(new Set(['public/one.js',...assets]).size,55,'Update generated asset inventory and offline package checks together')
 if(process.argv.includes('--assets'))process.exit(0)
 const list=Object.keys(browserFiles).filter(p=>!p.endsWith('.txt')&&!p.endsWith('.md')).sort()
 const swTemplate=txt('shipping/sw-base.js')
@@ -147,8 +147,8 @@ if(!quick){
  const devFiles=[...files,...screenshots.map(name=>'docs/'+name),...sourcePaths(),...assets,'public/assets/icons.json',...fileList('public/data',/^(campus|clubs|papers|map|transit|accounts|mp-headlines|room-list|facilities|bus-stops)\.json$/),
  ...fileList('public/app',/\.mjs$/),...fileList('server',/\.(cjs|txt)$/),
  ...fileList('tests',/\.test\.cjs$/),...fileList('shipping',/\.(cmd|js)$/),
- ...fileList('tools',/^(?:build|package|release-files|browser-kit|academic-fixture|test-[a-z-]+|check-feed|check-stops|check-release|check-android|mobile-icons|snapshot|source-report|import-transit|import-directory|review-sources)\.cjs$/),
- ...fileList('docs',/\.(md|txt)$/),'package.json','package-lock.json','.gitignore','README.md','PRODUCT.md','DESIGN.md','三维校园接口交接.md']
+ ...fileList('tools',/^(?:build|package|project-index|release-files|browser-kit|academic-fixture|test-[a-z-]+|check-feed|check-stops|check-release|check-android|mobile-icons|snapshot|source-report|import-transit|import-directory|review-sources)\.cjs$/),
+ ...fileList('docs',/\.(md|txt)$/),'package.json','package-lock.json','.gitignore','.gitattributes','README.md','PRODUCT.md','DESIGN.md','三维校园接口交接.md']
  const dev=Object.fromEntries(devFiles.map(k=>[k,read(k)]))
  dev['NOTICE.txt']=notices(true)
  archive(source,dev,'SUAT-One')

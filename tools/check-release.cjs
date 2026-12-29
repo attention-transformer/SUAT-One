@@ -122,6 +122,8 @@ async function run(){
   const health=await (await fetch(origin+'/api/health')).json()
   assert.equal(health.service,'SUAT One')
   assert.equal(health.version,pkg.version)
+  assert.equal(health.build,require('../server/build-id.cjs').build)
+  assert(read(path.join(win,'public/one.js')).toString('utf8').startsWith(require('./build.cjs').marker))
   const session=await (await fetch(origin+'/api/session',{headers:{'x-suat-client':'one'}})).json()
   assert(session.key)
   const news=await (await fetch(origin+'/api/news',{headers:{'x-suat-key':session.key}})).json()

@@ -1,7 +1,7 @@
 'use strict'
 const assert=require('node:assert/strict')
 const path=require('node:path'),fs=require('node:fs/promises'),os=require('node:os')
-const {chromium,webkit}=require('playwright')
+const {chromium,webkit}=require('playwright-core')
 const {hub}=require(process.env.HUB_ROOT?path.resolve(process.env.HUB_ROOT,'server/hub.cjs'):'../server/hub.cjs')
 async function smoke(){
  const base=await fs.mkdtemp(path.join(os.tmpdir(),'suat-hosted-test-'))

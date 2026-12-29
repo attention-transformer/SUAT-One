@@ -151,6 +151,7 @@ async function checkSources(force){
   restarted||Number(mail.count)+Number(mail.imap?.count||0)===0||
   rt.mail.imap?.active&&!mail.imap?.active||rt.mail.auth&&!mail.auth)
  if(cleared){rt.localMail=[];lastMail=-1}
+ rt.serviceVersion={version:status.version,build:status.build}
  Object.assign(rt,{backend:true,mail,feedInfo:feed,mpStatus:accounts||null,school:education||null,
   alarms:alarms||null,roomHistoryAvailable:!!roomHistory,boardAvailable:!!buses})
  if(cleared)update('withdraw')

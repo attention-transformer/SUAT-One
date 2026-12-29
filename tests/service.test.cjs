@@ -27,7 +27,7 @@ test('本机服务只绑定回环地址，初次加载和状态检查不调用�
  const get=(p,headers={})=>fetch(origin+p,{headers})
  const root=await get('/')
  assert.equal(root.status,200)
- assert.deepEqual(await (await get('/api/health')).json(),{service:'SUAT One',schema:1,version:require('../package.json').version})
+ assert.deepEqual(await (await get('/api/health')).json(),{service:'SUAT One',schema:1,...require('../server/build-id.cjs')})
  assert.equal(root.headers.get('x-frame-options'),'DENY')
  assert.match(root.headers.get('content-security-policy'),/connect-src 'self'/)
  assert.match(await root.text(),/深理日常/)

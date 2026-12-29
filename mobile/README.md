@@ -4,11 +4,11 @@
 
 ## 复现构建
 
-本轮使用 Flutter 3.50.4、Dart 3.14.4、JDK 21 和 Android SDK 36。源码包已包含离线资源。更改网页、课表解析脚本或公开资料后，在项目根目录重新执行以下命令。安装安卓依赖前需要使用者同意 [Android SDK 许可](https://developer.android.com/studio/terms)。
+本轮使用 Flutter 3.50.4、Dart 3.14.4、JDK 21 和 Android SDK 36。GitHub 源码不跟踪生成的离线资源。首次检出或更改网页、课表解析脚本、公开资料后，先在项目根目录执行前两条命令。发布页单独提供的源码包也保留了生成好的资源。安装安卓依赖前需要使用者同意 [Android SDK 许可](https://developer.android.com/studio/terms)。
 
 ```sh
 npm ci --include=optional
-node tools/package.cjs --assets
+npm run build
 cd mobile
 flutter pub get
 dart analyze --fatal-infos lib test

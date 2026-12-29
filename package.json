@@ -1,11 +1,12 @@
 {
   "name": "suat-one",
   "private": true,
-  "version": "2.0.0-beta.3",
+  "version": "2.0.0-beta.4",
   "description": "深理日常 · 深圳理工校园助手",
   "scripts": {
+    "prestart": "node tools/build.cjs",
     "start": "node --use-system-ca server/main.cjs --open",
-    "build": "node tools/build.cjs",
+    "build": "node tools/package.cjs --assets",
     "hub": "node --use-system-ca server/hub.cjs",
     "test:hub": "node tools/test-hub.cjs",
     "test:dorm": "node tools/test-dorm.cjs",
@@ -31,7 +32,17 @@
     "test:pwa": "node tools/test-pwa.cjs",
     "test:accessibility": "node tools/test-accessibility.cjs",
     "test:release": "node tools/check-release.cjs",
-    "check:feed": "node --use-system-ca tools/check-feed.cjs"
+    "check:feed": "node --use-system-ca tools/check-feed.cjs",
+    "build:web": "node tools/build.cjs",
+    "pretest": "npm run build",
+    "test:continuity": "node tools/test-continuity.cjs",
+    "test:undo": "node tools/test-undo.cjs",
+    "test:sources": "node tools/test-sources.cjs",
+    "test:reading": "node tools/test-reading.cjs",
+    "test:motion": "node tools/test-motion.cjs",
+    "test:performance": "node tools/test-performance.cjs",
+    "check:project": "node tools/project-index.cjs --check",
+    "index": "node tools/project-index.cjs"
   },
   "engines": {
     "node": ">=22.15.0"
@@ -48,5 +59,8 @@
   },
   "optionalDependencies": {
     "@wecom/cli-win32-x64": "1.3.6"
+  },
+  "devDependencies": {
+    "acorn": "8.19.2"
   }
 }

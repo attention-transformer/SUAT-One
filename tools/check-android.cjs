@@ -29,6 +29,8 @@ for(const [arch,name] of apks){
  const info=run(aapt,['dump','badging',file])
  const pkg=info.split('\n')[0]
  assert(pkg.includes("name='"+expectedId+"'"),pkg)
+ const version=require('../package.json').version
+ assert(pkg.includes("versionName='"+version+"'"),'APK has a different version from the source')
  const minimum=info.match(/(?:^|\n)(?:minSdkVersion|sdkVersion):'(\d+)'/)?.[1]
  const target=info.match(/targetSdkVersion:'(\d+)'/)?.[1]
  assert.equal(minimum,'24')
@@ -49,6 +51,7 @@ for(const [arch,name] of apks){
  assert(!keys.some(k=>/(?:^|\/)(?:\.git|\.env|work|\.dart_tool|node_modules|Cookies|local\.properties|key\.properties|headlines\.json)(?:$|\/)|\.(?:p12|keystore|jks|sqlite|eml|enc|log|pem|pfx|mobileprovision)$/i.test(k)))
  const required=['academic-reader.js','campus/one.js','campus/bus-stops.json','campus/source-list.json','campus/siat-issuer.cer','campus/mobile-boot.js','campus/index.html','campus/NOTICE.txt']
  for(const name of required)assert(selected[assets+name],name)
+ assert.equal(Object.keys(selected).length,54,'Every native asset is required')
  for(const [k,v] of Object.entries(selected)){
   const relative=k.slice(assets.length)
   assert(!relative.includes('..'))

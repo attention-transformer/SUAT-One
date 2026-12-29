@@ -12,7 +12,7 @@ const {service:arrivalService}=require('./arrivals.cjs')
 const initialAccounts=require('../public/data/mp-headlines.json')
 const root=path.resolve(__dirname,'..'),web=path.join(root,'public')
 const campus=JSON.parse(require('node:fs').readFileSync(path.join(web,'data','campus.json'),'utf8'))
-const port=18726,version=require('../package.json').version
+const port=18726,{version,build}=require('./build-id.cjs')
 const defaultBase=path.join(process.env.LOCALAPPDATA||os.homedir(),'SUATOne')
 const formats={'.png':'image/png','.svg':'image/svg+xml','.webp':'image/webp','.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.mjs':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.json':'application/json; charset=utf-8','.txt':'text/plain; charset=utf-8','.webmanifest':'application/manifest+json','.woff2':'font/woff2','.csv':'text/csv; charset=utf-8'}
 const findCLI=()=>[path.join(root,'runtime','wecom-cli.exe'),path.join(root,'node_modules','@wecom','cli-win32-x64','bin','wecom-cli.exe')].find(p=>existsSync(p))||path.join(root,'runtime','wecom-cli.exe')
@@ -52,7 +52,7 @@ function serverFor({base=defaultBase,cli=makeCli(base,findCLI()),vault=createVau
  const school=educationService({base,change:publish,browser})
  const api=async(req,res,url,send)=>{
   const get=req.method==='GET',p=url.pathname
-  if(get&&p==='/api/health')return send(200,{service:'SUAT One',schema:1,version})
+  if(get&&p==='/api/health')return send(200,{service:'SUAT One',schema:1,version,build})
   if((req.headers.origin&&req.headers.origin!==origin)||(!get&&req.headers.origin!==origin)||
      (req.headers['sec-fetch-site']&&req.headers['sec-fetch-site']!=='same-origin'))throw new BadRequest(403,'仅允许本机页面访问')
   if(get&&p==='/api/live'){
@@ -65,7 +65,7 @@ function serverFor({base=defaultBase,cli=makeCli(base,findCLI()),vault=createVau
   await initialisation
   if(get){
    if(p==='/api/rooms/history')return send(200,{history:await roomArchive(base)})
-   if(p==='/api/status')return send(200,{alarms:alarms.status(),buses:liveBuses,roomHistory:existsSync(path.join(base,roomFile)),mail:mailStatus(),feed:feeds.status(),accounts:mp.status(),education:school.status()})
+   if(p==='/api/status')return send(200,{version,build,alarms:alarms.status(),buses:liveBuses,roomHistory:existsSync(path.join(base,roomFile)),mail:mailStatus(),feed:feeds.status(),accounts:mp.status(),education:school.status()})
    if(p==='/api/mail')return send(200,combined())
    if(p==='/api/news')return send(200,{items:feeds.news(),feed:feeds.status()})
    if(p==='/api/accounts')return send(200,{items:mp.items(),status:mp.status()})
@@ -190,7 +190,7 @@ async function main(){
  const svc=serverFor({updates:!args.has('--offline'),allowStop:true})
  try{
   const origin=await svc.listen()
-  console.log('深理日常 SUAT One   '+origin+'\n仅供本机访问。关闭服务后自动更新会暂停。按 Ctrl+C 退出。')
+  console.log('深理日常 SUAT One '+version+' · '+build+'  '+origin+'\n仅供本机访问。关闭服务后自动更新会暂停。按 Ctrl+C 退出。')
   if(args.has('--open'))show(origin)
   process.on('SIGINT',()=>svc.shutdown())
   process.on('SIGTERM',()=>svc.shutdown())
@@ -199,7 +199,7 @@ async function main(){
    if(e.code==='EADDRINUSE'){
     const r=await fetch(url+'/api/health',{redirect:'error',signal:AbortSignal.timeout(2500)}).then(x=>x.json()).catch(()=>null)
     if(r?.service==='SUAT One'&&r?.schema===1){
-     if(r.version!==version){
+     if(r.version!==version||r.build!==build){
       console.error('另一版本正在运行。请先在「我的 → 设置与备份」停止旧服务，再双击启动新版。浏览器里的日程和成绩会保留。')
       if(args.has('--open'))show(url+'/#me/settings')
       process.exitCode=1

@@ -2,6 +2,7 @@ import {db,rt,defaults,save,commit,checkpoint,updateProfile,api,persist,onDevice
 import {campus} from './data.mjs'
 import {today,when} from './domain.mjs'
 import {$,$$,esc,btn,href,icon,section,status,panel,field,form,input,check,row,dialog,close,closeAll,did,go,ask,toast,register,render,picks,note,hint,download,subnav,titlebar,mount} from './ui.mjs'
+import {appVersion,appBuild} from './version.mjs'
 import {sourcePage,savedPage} from './search.mjs'
 import {snapshot,prepareRestore,encodeBackup,decodeBackup,maxBackup,isLocked} from './backup.mjs'
 import {mergeAcademic,registerRestorePreview} from './device-ui.mjs'
@@ -61,6 +62,7 @@ function settingsPage(){
    row('设备间传输','同一 Wi-Fi 直传或用加密文件合并学业记录','devices','','ArrowUpRight')+
    row('存储与隐私','存储保护、邮件连接和本机清理','storage','','ShieldCheck'))
  const guide=panel(section('关于深理日常'),
+   note('版本 '+appVersion+' · '+appBuild,'fine build-label')+
    note('为深理工同学整理的校园工具。成绩、预约、缴费和报名结果请以学校系统为准。')+
    `<div class="mini-actions">${btn('使用说明','help','','CircleHelp','link')}${href('核对来源','me/sources','Globe','link')}</div>`)
  return `<div class="double"><div class="stack">${profile}${theme}${links}</div><aside class="stack">${data}${guide}</aside></div>`
