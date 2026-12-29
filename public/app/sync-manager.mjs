@@ -1,4 +1,4 @@
-import {db,rt,save,mergeHeadlines,onDevice} from './state.mjs'
+import {db,rt,save,commit as commitLocal,mergeHeadlines,onDevice} from './state.mjs'
 import {dueFeeds,pullPhone} from './phone-feed.mjs'
 import {campus} from './data.mjs'
 import {validDate,validTime} from './domain.mjs'
@@ -150,9 +150,7 @@ function alive(session){
 }
 async function commit(link,changes=null){
  const update=changes?{...applySync(changes,db),syncLink:link}:{syncLink:link}
- const old=Object.fromEntries(Object.keys(update).map(k=>[k,db[k]]))
- Object.assign(db,update)
- if(!await save(...Object.keys(update))){Object.assign(db,old);throw Error('本机存储失败，请先导出备份。')}
+ await commitLocal(update)
  cloud.problem=null;cloud.last=Date.now();cloud.error='';attempt=0
  if(changes)emit('shared')
 }

@@ -1,3 +1,4 @@
+import {createStorage} from './storage.mjs'
 import {today,cst} from './domain.mjs'
 import {campus,periods,bibliography} from './data.mjs'
 import {publicKey,accountArticles} from './mp-issues.mjs'
@@ -22,113 +23,21 @@ export const db=defaults(), rt={
  mail:{available:false,auth:false,activity:''},localMail:[],backend:false,apiChecked:false,mode:'等待本机存储',papers:bibliography,online:navigator.onLine,
  mapId:'',mapFrom:'',service:null,pending:null,room:null,focus:null,homeGroup:'校园',mailFilter:'全部',mailQuery:'',mailType:'全部',newsFilter:'全部',filters:{},newsDate:'所有日期',drafts:{},newsLimit:25,
 }
-let database,channel
-const dirty=new Set(),writing=new Map(),conflicts=new Set()
-const bag='values',prefix='suat-one.v1.'
-function transaction(mode){return database.transaction(bag,mode)}
-const completed=tx=>new Promise((ok,no)=>{tx.oncomplete=()=>ok();tx.onerror=tx.onabort=()=>no(tx.error||new Error('storage'))})
-const storageChange=detail=>window.dispatchEvent(new CustomEvent('suat-storage',{detail}))
-async function read(keys){
- if(database){
-  const t=transaction('readonly'),complete=completed(t)
-  for(const k of keys){
-   const req=t.objectStore(bag).get(k)
-   req.onsuccess=()=>{if(req.result!==undefined&&!dirty.has(k)&&!writing.has(k))db[k]=req.result}
-  }
-  await complete
- }else{
-  for(const k of keys){const text=localStorage.getItem(prefix+k);if(text!==null)db[k]=JSON.parse(text)}
- }
+const storage=createStorage(db,rt)
+export const {save,retryStorage,changeEvents,checkpoint,replaceRecords}=storage
+// For forms and destructive operations keep the old values visible until
+// the write commits. In contrast, save() retains recoverable local drafts.
+export async function commit(values,guard=checkpoint()){
+ const result=await replaceRecords(values,guard)
+ if(result.values)return
+ if(result.reason==='pending')throw Error('本页还有未写入的修改，请先备份并重试保存。')
+ if(result.reason==='stale')throw Error('记录已变化。原记录仍在，请重新核对后再保存。')
+ throw Error('更改未保存。原记录仍在，请检查本机空间后重试。')
 }
+export const updateProfile=(changes,guard)=>commit({profile:{...db.profile,...changes}},guard)
 export async function load(){
- try{
-  database=await new Promise((ok,no)=>{
-   const req=indexedDB.open('SUAT-One',1)
-   req.onupgradeneeded=()=>req.result.createObjectStore(bag)
-   req.onsuccess=()=>ok(req.result);req.onerror=()=>no(req.error)
-  })
-  await read(Object.keys(db));rt.mode='本机数据库'
- }catch{
-  database=null
-  try{localStorage.setItem(prefix+'check','1');localStorage.removeItem(prefix+'check');await read(Object.keys(db));rt.mode='本机浏览器'}
-  catch{rt.mode='临时会话';storageChange({error:'浏览器未开放本机存储，关闭前请导出备份。'})}
- }
+ await storage.load()
  db.profile={...defaults().profile,...db.profile}
- if(rt.mode!=='临时会话'&&'BroadcastChannel' in window){
-  try{
-   channel=new BroadcastChannel('suat-one-data')
-   channel.onmessage=async({data})=>{if(Array.isArray(data)){
-     for(const key of data)if(dirty.has(key))conflicts.add(key)
-     if(conflicts.size&&!rt.storageConflict){
-      rt.storageConflict=true
-      storageChange({error:'另一标签页已保存同类记录。请先备份此页的更改。'})
-     }
-     const safe=data.filter(k=>Object.hasOwn(db,k)&&!dirty.has(k)&&!writing.has(k))
-     if(!safe.length)return
-     try{await read(safe);storageChange({changed:true})}
-     catch{storageChange({error:'未能读取其他标签页的更改，请检查本机存储。'})}
-   }}
-  }catch{}
- }
-}
-// Keep a failed multi-field fallback save from leaving a partially restored profile.
-function saveFallback(snapshot){
- const changes=snapshot.map(([k,v])=>[prefix+k,JSON.stringify(v),localStorage.getItem(prefix+k)])
- const done=[]
- try{
-  for(const [key,value,old] of changes){
-    if(value===old)continue
-    localStorage.setItem(key,value);done.push([key,old])
-  }
- }catch(e){
-  for(const [key,old] of done.reverse()){
-   if(old===null)localStorage.removeItem(key)
-   else localStorage.setItem(key,old)
-  }
-  throw e
- }
-}
-let queue=Promise.resolve()
-export async function retryStorage(replace=false){
- await queue
- if(conflicts.size&&!replace)return false
- return dirty.size?enqueue([...dirty],replace):true
-}
-export function save(...keys){
- return enqueue(keys.length?[...new Set(keys)]:Object.keys(db),false)
-}
-function enqueue(names,replace){
- const snapshot=names.map(k=>[k,structuredClone(db[k])])
- for(const k of names)writing.set(k,(writing.get(k)||0)+1)
- async function write(){
-  if(!replace&&names.some(k=>conflicts.has(k)))throw new Error('其他标签页已更改')
-  if(database){
-   const t=transaction('readwrite')
-   for(const [k,v] of snapshot)t.objectStore(bag).put(v,k)
-   await completed(t)
-  }else{
-   if(rt.mode==='临时会话')throw new Error('临时会话')
-   saveFallback(snapshot)
-  }
-  for(const k of names){dirty.delete(k);conflicts.delete(k)}
-  rt.storageConflict=conflicts.size>0
-  if(rt.storageError&&!dirty.size){rt.storageError=false;storageChange({recovered:true})}
-  window.dispatchEvent(new CustomEvent('suat-committed',{detail:names}))
-  try{channel?.postMessage(names)}catch{/* The database commit already succeeded. */}
-  return true
- }
- queue=queue.then(write,write).catch(()=>{
-   for(const k of names)dirty.add(k)
-   rt.storageError=true
-   storageChange({error:rt.storageConflict?'有其他标签页已更改的记录。请先导出备份。':rt.mode==='临时会话'?'更改只在当前页面有效，离开前请先备份。':'本次更改未能写入本机。请先导出备份，再释放浏览器空间。'})
-   return false
- }).finally(()=>{
-   for(const k of names){
-    const count=(writing.get(k)||1)-1
-    if(count)writing.set(k,count);else writing.delete(k)
-   }
- })
- return queue
 }
 export const persist=async()=>navigator.storage?.persist?.()
 export function dataStat(){return {events:db.events.length,grades:db.grades.length,mail:db.importedMail.length,rooms:db.rooms?.rooms.length||0}}
@@ -136,7 +45,7 @@ export function fav(type,id){return db.favs.includes(type+':'+id)}
 export function toggle(type,id){
  const key=type+':'+id,old=db.favs.includes(key)
  db.favs=old?db.favs.filter(k=>k!==key):[key,...db.favs]
- save('favs');return !old
+ return {yes:!old,written:save('favs')}
 }
 export function changeSet(key,v){
  const has=db[key].includes(v)
@@ -144,7 +53,7 @@ export function changeSet(key,v){
  save(key);return !has
 }
 export function mark(id){
- if(!db.read.includes(id)){db.read.unshift(id);db.read.length=Math.min(db.read.length,10000);save('read')}
+ if(!db.read.includes(id)){db.read=[id,...db.read.slice(0,9999)];save('read')}
 }
 export const onDevice=()=>!window.SUAT_PWA&&location.protocol==='http:'&&location.hostname==='127.0.0.1'
 let session='',getting=null

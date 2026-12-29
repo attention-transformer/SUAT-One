@@ -1,3 +1,4 @@
+import {anyDraft,hasDraft,watchDrafts} from './drafts.mjs'
 import icons from '../assets/icons.json' with {type:'json'}
 import {db,rt,save,toggle,fav,mark,retryStorage} from './state.mjs'
 import {refs,colors,spotById,building} from './data.mjs'
@@ -73,6 +74,7 @@ export function eventRow(e,showDay=false,extras=''){
 let toastTimer
 export function toast(text,kind='',action){
  const el=$('#announcer');clearTimeout(toastTimer)
+ if(rt.mode==='临时会话'&&rt.storageError&&/^已|已保存|已更新/.test(text))text+='（仅当前页面）'
  const container=topModal()||document.body;if(el.parentElement!==container)container.append(el)
  el.className='active '+kind
  el.innerHTML=`<span>${esc(text)}</span>${action?btn(action.text,action.act,action.id,'','link'):''}`
@@ -87,6 +89,23 @@ let serial=0
 export const topModal=()=>$$('dialog[open]').at(-1)
 export const close=()=>topModal()?.close()
 export function closeAll(){for(const d of $$('dialog[open]').reverse())d.close()}
+let confirming=false
+export async function dismissDialogs(all=false){
+ const sheet=topModal()
+ if(!sheet)return true
+ if(confirming){if(!all&&sheet.hasAttribute('data-discard'))close();return false}
+ if(all?anyDraft():hasDraft(sheet)){
+  confirming=true
+  const choice=ask('放弃未保存的修改？','取消可继续编辑，已保存的记录不会受影响。','放弃修改',true)
+  topModal().setAttribute('data-discard','')
+  const ok=await choice
+  confirming=false
+  if(!ok||topModal()!==sheet)return false
+ }
+ if(all)closeAll()
+ else close()
+ return true
+}
 export function dialog(title,body,cls='',hooks={}){
  const el=document.createElement('dialog'),uid='dialog-title-'+(++serial),trigger=document.activeElement
  el.setAttribute('aria-labelledby',uid)
@@ -95,14 +114,15 @@ export function dialog(title,body,cls='',hooks={}){
  $('#dialogs').append(el)
  let backdrop=false
  el.addEventListener('pointerdown',e=>backdrop=e.target===el)
- el.addEventListener('click',e=>{if(e.target===el&&backdrop)el.close()})
+ el.addEventListener('click',e=>{if(e.target===el&&backdrop&&el===topModal())dismissDialogs()})
+ el.addEventListener('cancel',e=>{e.preventDefault();if(el===topModal())dismissDialogs()})
  el.addEventListener('close',()=>{
   const notice=$('#announcer',el);if(notice)(topModal()||document.body).append(notice)
   el.remove();hooks.done?.()
   if(!topModal())document.body.classList.remove('locked')
   if(trigger?.isConnected)trigger.focus({preventScroll:true})
  })
- document.body.classList.add('locked');el.showModal()
+ document.body.classList.add('locked');el.showModal();watchDrafts(el)
  const focus=$('[autofocus]',el)||$('.dialog-head button',el)
  focus?.focus({preventScroll:true})
  return el
@@ -124,7 +144,14 @@ export async function copy(text){
  try{await navigator.clipboard.writeText(text);toast('已复制到剪贴板')}
  catch{const el=dialog('复制内容',area('copy',text,'readonly'));$('textarea',el).select()}
 }
-export function go(path){closeAll();const hash='#'+path.replace(/^#/,'');if(location.hash===hash)window.dispatchEvent(new HashChangeEvent('hashchange'));else location.hash=hash}
+export async function go(path){
+ if(anyDraft()&&!await dismissDialogs(true))return false
+ closeAll()
+ const hash='#'+path.replace(/^#/,'')
+ if(location.hash===hash)window.dispatchEvent(new HashChangeEvent('hashchange'))
+ else location.hash=hash
+ return true
+}
 export const render=(opts={})=>window.dispatchEvent(new CustomEvent('suat-render',{detail:opts}))
 export const emit=(type,id='',data)=>window.dispatchEvent(new CustomEvent('suat-action',{detail:{type,id,data}}))
 export const handlers=Object.create(null),forms=Object.create(null),inputs=Object.create(null),changes=Object.create(null),mount=Object.create(null)
@@ -144,7 +171,7 @@ function storageAlert(){
  el.innerHTML=`<div class="hint warn"><span>${temporary?'当前浏览器未开放存储，关闭或刷新前请先导出备份。':rt.storageConflict?'另一标签页已保存同类记录。请先备份当前页面，再选择保留哪一份。':'有更改未保存。请先导出备份，腾出空间后再试。'}</span><div>${btn('导出备份','backup','','Download','btn small')}${temporary?'':btn(rt.storageConflict?'处理冲突':'重试保存','retryStorage','','RefreshCw','btn small')}</div></div>`
 }
 export function wire(){
- const invoke=async(fn,args,el)=>{try{await fn?.(...args)}catch(e){if(!el||e?.name!=='Error')console.error(e?.name||'Action failed');showError(e,el)}}
+ const invoke=async(fn,args,el)=>{try{await fn?.(...args)}catch(e){if(e?.name!=='Error')console.error(e?.name||'Action failed');showError(e,el)}}
  window.addEventListener('suat-action',e=>invoke(handlers[e.detail.type],[e.detail.id,null,e.detail.data]))
  document.addEventListener('click',e=>{
    const b=e.target.closest('[data-act]')
@@ -153,7 +180,7 @@ export function wire(){
     if(handlers[name]){e.preventDefault();invoke(handlers[name],[b.dataset.id||'',b,undefined,e])}
    }
    const a=e.target.closest('a[href^="#"]')
-   if(a){if(a.hash==='#main'){e.preventDefault();$('#main').focus()}else closeAll()}
+   if(a){if(a.hash==='#main'){e.preventDefault();$('#main').focus()}else if(anyDraft()){e.preventDefault();go(a.hash)}else closeAll()}
  })
  document.addEventListener('submit',async e=>{
   const f=e.target
@@ -183,7 +210,7 @@ export function wire(){
  })
 }
 register({
- close,go,
+ close:()=>dismissDialogs(),go,
  retryStorage:async()=>{
   const overwrite=!!rt.storageConflict
   if(overwrite&&!await ask('要保存当前页面的版本吗？','保存会替换其他标签页写入的同类记录。若希望保留另一版本，请取消，先导出本页备份，再刷新。','替换并保存',true))return
@@ -191,14 +218,14 @@ register({
  },
  day:d=>{if(!validDate(d))return;rt.date=d;render()},
  week:n=>{rt.date=plus(rt.date,Number(n));render()},
- star:(key,b)=>{
-   const i=key.indexOf(':'),yes=toggle(key.slice(0,i),key.slice(i+1))
+ star:async(key,b)=>{
+   const i=key.indexOf(':'),{yes,written}=toggle(key.slice(0,i),key.slice(i+1))
    for(const el of $$('[data-act="star"]').filter(e=>e.dataset.id===key)){
     const label=yes?'取消收藏':'收藏'
     el.classList.toggle('marked',yes);el.title=label;el.setAttribute('aria-label',label);el.setAttribute('aria-pressed',String(yes))
    }
    window.dispatchEvent(new CustomEvent('suat-fav',{detail:{type:key.slice(0,i),id:key.slice(i+1),yes}}))
-   toast(yes?'已存入收藏':'已取消收藏')
+   if(await written&&db.favs.includes(key)===yes)toast(yes?'已存入收藏':'已取消收藏')
    if(rt.view==='me'&&rt.tab==='saved')render()
  },
  copy:text=>copy(text)

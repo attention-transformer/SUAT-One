@@ -28,7 +28,7 @@ run(async({create,fileMode})=>{
    if(issues.length||process.env.SHOTS==='yes')await screenshot(label)
    assert.deepEqual(issues,[]);list.push({width,label})
   }
-  const finish=async()=>{while(await top().count())await close()}
+  const finish=ui.discardDialogs
   const record=async(action,fn)=>{
    const [item]=await Promise.all([p.waitForEvent('download'),action()])
    const dest=path.join(caseRoot,'advanced-'+width+'-'+fn)
@@ -109,7 +109,8 @@ run(async({create,fileMode})=>{
    await click('import')
    await top().locator('[name=file]').setInputFiles({name:'invalid.xlsx',mimeType:'application/octet-stream',buffer:Buffer.from('not a spreadsheet')})
    await send('readExport');await expect('dialog[open] .error',/Excel/);await check('invalid');await close()
-   await go('study/grades');await click('newGrade','');await fill('title','TO BE DISCARDED');await p.keyboard.press('Escape');await noDialog()
+   await go('study/grades');await click('newGrade','');await fill('title','TO BE DISCARDED');await p.keyboard.press('Escape')
+   await top().locator('[data-yes]').click();await noDialog()
    assert.doesNotMatch(await p.locator('main').innerText(),/TO BE DISCARDED/)
    assert.deepEqual(errors,[])
    console.log(width,'study tools, source detail, subscriptions, search and invalid inputs passed')

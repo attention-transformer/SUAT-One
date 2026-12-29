@@ -72,6 +72,14 @@ async function run(routine,overrides={}){
   const send=(name,base=top())=>base.locator('[data-form="'+name+'"] button[type=submit]').first().click()
   const screenshot=async name=>{await p.waitForTimeout(190);await p.screenshot({path:path.resolve('work/screens/test-'+name+'-'+width+'.png')})}
   const noDialog=async()=>{await p.waitForFunction(()=>!document.querySelector('dialog[open]'))}
+  // Only for cleanup. Never confirm an unrelated destructive action.
+  const discardDialogs=async()=>{
+   for(let i=0;i<12&&await top().count();i++){
+    if(await top().getAttribute('data-discard')!==null)await top().locator('[data-yes]').click()
+    else await close()
+   }
+   assert.equal(await top().count(),0,'unexpected modal loop during cleanup')
+  }
   const close=async()=>{if(await top().count()){await choose('close');await p.waitForTimeout(45)}}
   const expect=async (selector,pattern,base=p)=>{const t=base.locator(selector).filter({hasText:pattern}).first();await t.waitFor({state:'visible'})}
   const inspect=async(label)=>{
@@ -97,7 +105,7 @@ async function run(routine,overrides={}){
    if(report.length)console.log('Review',label,report.join(' | '))
    return report
   }
-  return {p,go,click,top,choose,main,inModal,fill,change,send,close,expect,screenshot,noDialog,errors,inspect,fileMode,width,origin}
+  return {p,go,click,top,choose,main,inModal,fill,change,send,close,discardDialogs,expect,screenshot,noDialog,errors,inspect,fileMode,width,origin}
  }
  try{await routine({create,origin,browser,svc,fileMode})}finally{await browser.close();if(!fileMode)await svc.shutdown()}
 }

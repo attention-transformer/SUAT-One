@@ -1,5 +1,5 @@
 import QRCode from 'qrcode'
-import {db,rt,save} from './state.mjs'
+import {db,rt,commit} from './state.mjs'
 import {today,when,eventTime} from './domain.mjs'
 import {deviceLink,linkAvailable,maxDirect} from './device-link.mjs'
 import {imageCode} from './qr-read.mjs'
@@ -27,9 +27,8 @@ export function mergeAcademic(doc){
   if(previous!==JSON.stringify([db.events,db.grades]))return toast('本机记录已变化，请重新核对。','warn')
   const button=e.currentTarget
   button.disabled=true
-  const old={events:db.events,grades:db.grades}
-  Object.assign(db,plan.next)
-  if(!await save('events','grades')){Object.assign(db,old);button.disabled=false;return toast('无法写入本机，原有记录已保留。','warn')}
+  try{await commit(plan.next)}
+  catch(error){button.disabled=false;return toast(error.message,'error-toast')}
   closeAll();go('me/settings');toast('已合并 '+n+' 条学业记录')
  }
 }
@@ -182,7 +181,7 @@ register({
    const doc=await decodeBackup(d.received,v.secret)
    if(!d.open)return
    if(doc.format==='suat-study/1')mergeAcademic(doc)
-   else restorePreview(doc,true)
+   else return restorePreview(doc,true,f)
  }
 },{
  ticket:(v,el)=>{if(v.trim()&&el.form?.elements.ticketImage)el.form.elements.ticketImage.value=''}

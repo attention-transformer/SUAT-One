@@ -1,3 +1,4 @@
+import {anyDraft} from './drafts.mjs'
 import {db,rt,load,initSync,save,refresh} from './state.mjs'
 import {$,$$,esc,icon,btn,ib,href,did,dialog,toast,closeAll,topModal,go,render,wire,register,mount,handlers,note,blank} from './ui.mjs'
 import {today,validDate,eventStart,timeNow,when} from './domain.mjs'
@@ -25,7 +26,14 @@ function header(){
 function footer(){
  return `<span>深理日常 <span lang="en">SUAT One</span></span><div>${href('数据与来源','me/sources')}${href('设置与备份','me/settings')}${btn('使用说明','help','','','link')}</div>`
 }
+let currentHash='#home'
 function route(){
+ if(anyDraft()){
+  const destination=location.hash||'#home'
+  history.replaceState(null,'',currentHash)
+  if(destination!==currentHash)go(destination)
+  return
+ }
  const raw=location.hash.slice(1).split('?')
  const arr=raw[0].split('/')
  if(arr[0]==='main')return
@@ -45,6 +53,7 @@ function route(){
   else handlers.matrix?.()
   delete rt.params.link
  }
+ currentHash=location.hash||'#home'
 }
 function paint(opts={}){
  const old=document.activeElement,oldMain=$('#main')

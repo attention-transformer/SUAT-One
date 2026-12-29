@@ -1,9 +1,9 @@
-import {db,rt,defaults,save,api,persist,refresh,onDevice,loadWeather} from './state.mjs'
+import {db,rt,defaults,save,commit,checkpoint,updateProfile,api,persist,refresh,onDevice,loadWeather} from './state.mjs'
 import {campus,refs,services} from './data.mjs'
 import {today,fullDate,when} from './domain.mjs'
 import {$,$$,esc,btn,ib,href,icon,section,status,panel,search,field,form,input,check,select,blank,row,reference,external,dialog,topModal,close,closeAll,did,go,emit,ask,toast,star,register,render,picks,note,hint,safeURL,more,copy,download,subnav,titlebar,mount} from './ui.mjs'
 import {sourcePage,savedPage} from './search.mjs'
-import {snapshot,restore,encodeBackup,decodeBackup,maxBackup,isLocked} from './backup.mjs'
+import {snapshot,prepareRestore,encodeBackup,decodeBackup,maxBackup,isLocked} from './backup.mjs'
 import {mergeAcademic,registerRestorePreview} from './device-ui.mjs'
 import {devicesPage,syncText} from './sync-ui.mjs'
 import {alarmSummary,clearReminders} from './alarm-ui.mjs'
@@ -101,6 +101,22 @@ function restoreDialog(){
    field('备份文件','<input type="file" required name="backupFile" accept=".suat,.json,application/json,application/octet-stream">','full','只打开你自己的备份。先检查预览，再决定是否替换。')+
    field('备份密码',input('secret','','password','autocomplete="off" maxlength="200" placeholder="未加密可留空"'),'full'),'检查备份'))
 }
+function progressFor(form){
+ const sheet=form.closest('dialog')
+ let label=form.querySelector('[data-verified]')
+ if(!label){
+  label=document.createElement('p')
+  label.className='fine';label.dataset.verified='';label.role='status'
+  form.querySelector('.formend').before(label)
+ }
+ let shown=-1
+ return ({done,total})=>{
+  if(!sheet.open)return false
+  const percent=Math.floor(done*100/total)
+  if(shown!==percent){label.textContent='核对邮件　'+done+' / '+total;shown=percent}
+  if(done+384>total)label.textContent='邮件已核对，正在处理文件…'
+ }
+}
 async function inspectBackup(v,f,fd){
  const file=fd.get('backupFile')
  if(!file?.size||file.size>maxBackup)throw new Error('请选择 128 MB 以内的备份文件。')
@@ -111,11 +127,13 @@ async function inspectBackup(v,f,fd){
   if(!isLocked(bytes))throw Error('仅接收加密的学业文件。')
   return mergeAcademic(doc)
  }
- previewRestore(doc,isLocked(bytes))
+ return previewRestore(doc,isLocked(bytes),f)
 }
 registerRestorePreview(previewRestore)
-function previewRestore(doc,encrypted){
- const validated=restore(doc,db)
+async function previewRestore(doc,encrypted,form){
+ const guard=checkpoint(),validated=await prepareRestore(doc,db,progressFor(form))
+ if(!form.closest('dialog')?.open)return
+ form.querySelector('[data-verified]')?.remove()
  if(db.syncLink)validated.syncLink={...db.syncLink,paused:true}
  const privateMail=!!validated.importedMail,hasRooms=!!validated.rooms
  const summary='将替换此浏览器中的个人资料、偏好、日程、成绩、互助、收藏、跟进、实验和生活记录。'+(privateMail?'同时替换导入邮件及其分类。':'保留现有导入邮件和分类。')+(hasRooms?'同时替换教室排课快照。':'保留当前排课快照。')+'本机企业微信连接和同步缓存不受影响。'+(db.syncLink?'为避免误覆盖，恢复后将暂停设备同步。':'')
@@ -123,10 +141,9 @@ function previewRestore(doc,encrypted){
   `<div class="formend">${btn('取消','close')}<button type="button" class="btn danger" data-replace>替换并恢复</button></div>`)
  $('[data-replace]',preview).onclick=async e=>{
   const b=e.currentTarget;b.disabled=true
+  try{await commit(validated,guard)}
+  catch(error){b.disabled=false;return toast(error.message,'error-toast')}
   if(privateMail)stopFolder()
-  const old=Object.fromEntries(Object.keys(validated).map(key=>[key,db[key]]))
-  Object.assign(db,validated)
-  if(!await save(...Object.keys(validated))){Object.assign(db,old);b.disabled=false;toast('恢复失败，请先确认存储空间。');return}
   rt.room=null;rt.roomLimit=0;rt.roomHistory=null;rt.roomPrevious=null;rt.query='';closeAll();go('me/settings');toast('已恢复备份')
  }
 }
@@ -140,7 +157,7 @@ async function storage(){
   section('本机邮件')+note('清理浏览器记录不会关闭本机服务、移除企业微信绑定、邮箱直连授权或服务端缓存。请在消息中心单独管理。')+
   `<div class="mini-actions">${href('邮箱与同步设置','inbox/mail','Mail','btn')}</div>`+
   section('清理当前浏览器')+note('删除本机日程、成绩、导入邮件、设置和个人记录，停止当前页的文件夹同步。不能撤销。')+
-  `<div class="mini-actions">${btn('清除浏览器内的数据','clearLocal','','Trash2','text-danger')}</div>`)
+  `<div class="mini-actions">${btn('先导出备份','backup','','Download')}${btn('清除浏览器内的数据','clearLocal','','Trash2','text-danger')}</div>`)
 }
 function help(){
  const sections=[
@@ -175,11 +192,11 @@ register({
   if(ok){close();storage()}
  },
  clearLocal:async()=>{
+  const guard=checkpoint()
   if(!await ask('永久清除本浏览器记录？','日程、成绩、导入邮件、互助信息、生活记录和偏好将全部清除。本机同步码会一并清除。其他设备、远端副本、本机服务、机器人绑定及系统邮箱不受影响。','确认清除',true))return
+  await commit(defaults(),guard)
   stopFolder()
   await clearReminders()
-  const old={...db};Object.assign(db,defaults())
-  if(!await save()){Object.assign(db,old);return}
   history.replaceState(null,'','#me/settings');location.reload()
  },
  quitService:async()=>{
@@ -189,14 +206,14 @@ register({
  }
 },{
  profileEdit:async v=>{
-  Object.assign(db.profile,{name:v.name.trim(),school:v.school.trim(),college:v.college.trim(),year:v.year})
-  await save('profile');close();render();toast('资料已更新')
+  await updateProfile({name:v.name.trim(),school:v.school.trim(),college:v.college.trim(),year:v.year})
+  close();render();toast('资料已更新')
  },
  backup:async(v,f)=>{
   const encrypted=$('[name=encrypt]',f).checked
   if(encrypted&&v.secret!==v.repeat)throw new Error('两次输入的密码不一致。')
   const doc=snapshot(db,{mail:!!v.mail,rooms:!!v.rooms})
-  const body=await encodeBackup(doc,encrypted?v.secret:'')
+  const body=await encodeBackup(doc,encrypted?v.secret:'',progressFor(f))
   if(!f.isConnected||!f.closest('dialog')?.open)return
   download('深理日常_'+today()+(encrypted?'.suat':'.json'),body,encrypted?'application/octet-stream':'application/json')
   close();toast('备份已生成，请核对下载文件。')

@@ -1,4 +1,4 @@
-import {db,rt,save} from './state.mjs'
+import {db,rt,commit} from './state.mjs'
 import {refs,campus,flat} from './data.mjs'
 import {today,validDate,fullDate,when,offset,regression,stats,id} from './domain.mjs'
 import {$,$$,esc,icon,btn,ib,href,more,did,blank,dialog,close,toast,ask,section,panel,note,hint,row,reference,external,refsList,register,render,go,status,picks,star,form,field,input,area,select,check,search,download,submit,showError,emit} from './ui.mjs'
@@ -72,10 +72,10 @@ register({
  learning:i=>{const [name,description,links]=learning[Number(i)];dialog(name,note(description)+refsList(links)+`<div class="mini-actions">${btn('添加学习目标','newTrack',name,'Plus')}${Number(i)===2?href('寻找导师','explore/mentors','Users','btn'):''}</div>`)},
  applyReminder:i=>openEvent({kind:'待办',title:'核对'+tracks[i][0]+'转入申请',url:refs[tracks[i][1]].url,date:today()}),
  newTrack:title=>dialog('添加学习目标',form('addTrack',field('目标',input('title',title||'','text','required maxlength="120" autofocus'),'full')+field('计划完成日',input('date','','date'),'full')+field('下一步与资料',area('note','','maxlength="1500"'),'full'))),
- trackDone:key=>{const r=db.tracks.find(t=>t.id===key);r.done=!r.done;save('tracks');render()},
+ trackDone:async key=>{await commit({tracks:db.tracks.map(t=>t.id===key?{...t,done:!t.done}:t)});render()},
  trackShow:key=>{const t=db.tracks.find(t=>t.id===key);dialog(t.title,note((t.date||'日期待定')+'　'+(t.done?'已完成':'进行中'))+`<p class="prose">${esc(t.note)}</p><div class="mini-actions">${btn('加入日程','trackEvent',key,'CalendarPlus')}${btn('删除','dropTrack',key,'Trash2','text-danger')}</div>`)},
  trackEvent:key=>{const t=db.tracks.find(t=>t.id===key);openEvent({title:t.title,date:t.date||today(),note:t.note,kind:'待办'})},
- dropTrack:async key=>{if(!await ask('删除目标？','已加入的日程会保留。','删除',true))return;db.tracks=db.tracks.filter(x=>x.id!==key);save('tracks');close();render()},
+ dropTrack:async key=>{if(!await ask('删除目标？','已加入的日程会保留。','删除',true))return;await commit({tracks:db.tracks.filter(x=>x.id!==key)});close();render()},
  focusGo:()=>{
   if(focus.until){focus.left=remaining();focus.until=0;clearInterval(focus.interval)}
   else{
@@ -93,17 +93,17 @@ register({
  },
  focusReset:()=>{clearInterval(focus.interval);focus.until=0;focus.left=(focus.size||25)*60;drawFocus()},
  focusSize:n=>{focus.size=Number(n);emit('focusReset')},
- async saveFit(){if(!lastExperiment)return;db.experiments=[lastExperiment,...db.experiments.filter(e=>e.id!==lastExperiment.id)];if(await save('experiments'))toast('已存入实验记录')},
+ async saveFit(){if(!lastExperiment)return;await commit({experiments:[lastExperiment,...db.experiments.filter(e=>e.id!==lastExperiment.id)]});toast('已存入实验记录')},
  fitExport:()=>{const e=lastExperiment;if(!e)return;download('拟合与残差.csv',csv([[e.x,e.y,'拟合值','残差'],...e.data.map(([x,y])=>[x,y,e.s.slope*x+e.s.intercept,y-e.s.slope*x-e.s.intercept])]),'text/csv;charset=utf-8')},
  experiments:()=>dialog('已存实验',db.experiments.length?db.experiments.map(e=>`<div class="item-flex">${row(e.title,e.data.length+' 组数据','loadFit',e.id,'ChartLine')}${ib('删除实验','dropFit',e.id,'Trash2')}</div>`).join(''):blank('尚无实验记录','拟合后选择“保存实验”。','','ChartLine')),
  loadFit:key=>{const e=db.experiments.find(t=>t.id===key),f=$('[data-form=fit]');close();for(const k of ['title','x','y','xy'])f.elements[k].value=e[k];showFit(e);lastExperiment.id=e.id},
- dropFit:async key=>{if(await ask('删除实验记录？','原始实验输入和拟合结果将一并移除。','删除',true)){db.experiments=db.experiments.filter(t=>t.id!==key);save('experiments');close();emit('experiments')}}
+ dropFit:async key=>{if(await ask('删除实验记录？','原始实验输入和拟合结果将一并移除。','删除',true)){await commit({experiments:db.experiments.filter(t=>t.id!==key)});close();emit('experiments')}}
 },{
  selfCheck:(v,f,fd)=>{
   const claims=tracks[rt.track||0][4],checks=fd.getAll('met'),missing=claims.filter((_,i)=>!checks.includes(String(i)))
   if(Number(v.gpa)<3)missing.unshift('累计 GPA 尚未达到 3.0')
   $('#transfer-feedback').innerHTML=hint(missing.length?'需再核对　'+missing.join('。'):'已勾选所列条件。请以本届文件和学院正式审核为准。',missing.length?'TriangleAlert':'CircleCheck',missing.length?'warn':'')
  },
- addTrack:async v=>{if(!v.title.trim())throw new Error('请填写学习目标。');db.tracks.unshift({...v,done:false,id:id()});await save('tracks');close();render();toast('已保存到学习路线')},
+ addTrack:async v=>{if(!v.title.trim())throw new Error('请填写学习目标。');await commit({tracks:[{...v,done:false,id:id()},...db.tracks]});close();render();toast('已保存到学习路线')},
  fit:v=>showFit(v)
 },{},{track:v=>{rt.track=Number(v);render()}})

@@ -1,4 +1,4 @@
-import {db,rt,save,api} from './state.mjs'
+import {db,rt,commit,checkpoint,updateProfile,api} from './state.mjs'
 import {gradePoints,periods,landmarks,guessSpot,building,matches,refs,flat,places} from './data.mjs'
 import {today,plus,fullDate,shortDate,relative,when,weekday,validDate,validTime,weekStart,offset,min,id,cleanEvent,grade,gradeKey,planGrades,stats,targetGrade,regression,courseEvents,previewImport,eventSort,eventTime} from './domain.mjs'
 import {readFile,readRoomFiles,csv,tableRows} from './imports.mjs'
@@ -74,7 +74,7 @@ function previewWindow(result,mode,term){
  const pairs=trusted&&isGrade?compareScores(data,db.grades):diff.pairs
  const old=diff.missing
  const roomChanges=compareRoomData(db.rooms,roomData)
- const before=term?.source==='education'?JSON.stringify(isGrade?db.grades:isRoom?db.roomsInfo:db.events):''
+ const guard=checkpoint(),before=term?.source==='education'?JSON.stringify(isGrade?db.grades:isRoom?db.roomsInfo:db.events):''
  const notes=errors.length?`<details class="issues"><summary>${errors.length} 条解析提示，未识别部分不会导入</summary>${errors.slice(0,60).map(s=>note(s)).join('')}</details>`:''
  const content=`${notes}${isRoom?hint((result.summary?.exactCalendar?'已采用教务日期对照。':'')+(result.summary?.files>1?'合并了 '+result.summary.files+(term?.source==='education'?' 个开课页，已按排课时间和地点去重。':' 份表，去除 '+result.summary.duplicateSlots+' 个重复时段。'):'')+'识别了 '+roomData.rooms.length+' 个教学地点、'+roomData.slots.length+' 个排课时段。仅覆盖本次读取内容。'+(db.rooms?'保存会替换原排课快照。':''),'School'):''}
  ${courses.length?`<h3>选择自己修读的教学班</h3>${search('selectCourse','输入课程名或教学班代码')}<div class="course-choose"></div><div class="chosen-courses"></div>`:''}
@@ -117,7 +117,7 @@ function previewWindow(result,mode,term){
    `<div class="preview-lines">${planned.slice(0,80).map(r=>`<div class="preview-row"><strong>${esc(r.title)}</strong><span>${esc(isGrade?(r.term+'　'+r.credits+' 学分　'+gradeText(r.letter)+'　'+breakdown(r)):(r.date+'　'+eventTime(r)+'　'+r.location+(r.seat?' 座位 '+r.seat:'')))}</span></div>`).join('')}</div>`+(planned.length>80?note('为便于预览，仅展开前 80 项。'):'')
   const ok=$('[data-act=commitImport]',el)
   ok.disabled=!planned.length&&!remove.length&&!(include&&roomData?.slots?.length)
-  el.plan={mode,before,remove,absent,chosen,fresh,updates,duplicates,conflicts,roomData:include?roomData:null,summary:result.summary||{},term,errors}
+  el.plan={mode,guard,before,remove,absent,chosen,fresh,updates,duplicates,conflicts,roomData:include?roomData:null,summary:result.summary||{},term,errors}
  }
  el.addEventListener('change',e=>{
    if(e.target.name==='dropOld')for(const opt of $$('[data-update]',el))opt.checked=e.target.checked
@@ -215,38 +215,38 @@ register({
      if(!d.open||d.plan!==plan)return
      if(plan.before!==JSON.stringify(mode==='成绩'?db.grades:mode==='教室'?db.roomsInfo:db.events))throw new Error('本机记录已变化，请重新核对后导入。')
     }
-    const keys=[],message=[]
+    const changes={},message=[]
     if(chosen.length&&mode!=='成绩'){
      if(chosen.some(({before})=>!fresh.some(e=>e.id===before.id)))throw Error('存在重复的日程，已保留原记录。请重新核对。')
      message.push('更新 '+chosen.length+' 项安排')
     }
     if(remove.length){
      const ids=new Set(remove.map(e=>e.id))
-     db.events=db.events.filter(e=>!ids.has(e.id))
-     if(!fresh.length)keys.push('events')
+     changes.events=db.events.filter(e=>!ids.has(e.id))
      if(absent.length)message.push('移除 '+absent.length+' 项旧课次')
     }
     if(roomData&&roomData.slots.length){
-     db.rooms=roomData
+     changes.rooms=roomData
      const dates=roomData.slots.map(r=>r.date).sort()
-     db.roomsInfo={imported:today(),files:plan.summary.files||1,first:dates[0],last:dates.at(-1),source:term?.source==='education'?'education':'file',exactCalendar:!!plan.summary.exactCalendar,missingDates:plan.summary.missingDates||0,missing:(plan.summary.segmentsWithoutRoom||0)+(plan.summary.unparsedSegments||0)}
-     rt.roomHistory=null;rt.roomPrevious=null
-     rt.room=null;rt.roomLimit=0;keys.push('rooms','roomsInfo');message.push(roomData.rooms.length+' 间教室')
+     changes.roomsInfo={imported:today(),files:plan.summary.files||1,first:dates[0],last:dates.at(-1),source:term?.source==='education'?'education':'file',exactCalendar:!!plan.summary.exactCalendar,missingDates:plan.summary.missingDates||0,missing:(plan.summary.segmentsWithoutRoom||0)+(plan.summary.unparsedSegments||0)}
+     message.push(roomData.rooms.length+' 间教室')
     }
     if(updates.length){
      const changed=new Map(updates.map(g=>[g.id,g]))
      const confirmed=new Set(chosen.map(pair=>pair.before.id))
      if(db.grades.filter(g=>changed.has(g.id)&&(g.letter==='待出分'||confirmed.has(g.id))).length!==updates.length)throw new Error('原成绩已变动，请重新选择文件。')
-     db.grades=db.grades.map(g=>changed.get(g.id)||g);keys.push('grades');message.push('更新 '+updates.length+' 门成绩')
+     changes.grades=db.grades.map(g=>changed.get(g.id)||g);message.push('更新 '+updates.length+' 门成绩')
     }
     if(fresh.length){
-     if(mode==='成绩'){db.grades.push(...fresh);if(!updates.length)keys.push('grades');message.push(fresh.length+' 门成绩')}
-     else{db.events=[...db.events,...fresh].sort(eventSort);keys.push('events');rt.date=fresh.map(e=>e.date).sort().find(d=>d>=today())||fresh[0].date;if(fresh.length>chosen.length)message.push((fresh.length-chosen.length)+' 项日程')}
+     if(mode==='成绩'){changes.grades=[...changes.grades||db.grades,...fresh];message.push(fresh.length+' 门成绩')}
+     else{changes.events=[...changes.events||db.events,...fresh].sort(eventSort);if(fresh.length>chosen.length)message.push((fresh.length-chosen.length)+' 项日程')}
     }
-    if(['教务','教室'].includes(mode)&&term?.source!=='education'){db.profile.weekOne=term.weekOne;db.profile.lastDate=term.lastDate;keys.push('profile')}
-    if(!keys.length)throw new Error('请至少选择一项。')
-    db.history=[{at:Date.now(),title:message.join('、'),mode},...db.history].slice(0,80)
-    if(!await save(...keys,'history'))throw new Error('本机存储失败，请先导出备份。')
+    if(['教务','教室'].includes(mode)&&term?.source!=='education')changes.profile={...db.profile,weekOne:term.weekOne,lastDate:term.lastDate}
+    if(!Object.keys(changes).length)throw new Error('请至少选择一项。')
+    changes.history=[{at:Date.now(),title:message.join('、'),mode},...db.history].slice(0,80)
+    await commit(changes,plan.guard)
+    if(changes.rooms)Object.assign(rt,{roomHistory:null,roomPrevious:null,room:null,roomLimit:0})
+    if(changes.events&&fresh.length)rt.date=fresh.map(e=>e.date).sort().find(d=>d>=today())||fresh[0].date
     if(mode==='成绩')rt.gradeTerm='全部学期'
     if(mode==='考试')rt.examTerm='全部学期'
     d.close()
@@ -254,7 +254,7 @@ register({
     toast('已导入 '+message.join('、'))
    }finally{b.disabled=false}
  },
- newGrade:gradeEditor,deleteGrade:async key=>{if(!await ask('删除成绩记录？','本机的学分与绩点将随之重算。','删除',true))return;db.grades=db.grades.filter(g=>g.id!==key);await save('grades');close();render()},
+ newGrade:gradeEditor,deleteGrade:async key=>{if(!await ask('删除成绩记录？','本机的学分与绩点将随之重算。','删除',true))return;await commit({grades:db.grades.filter(g=>g.id!==key)});close();render()},
  exportGrades:()=>{if(!db.grades.length)return toast('当前没有成绩记录');download('个人成绩.csv',csv([['课程名称','学期','学分','等级','课程绩点','类别','是否排除','过程成绩','期中成绩','期末成绩','总评成绩'],...db.grades.map(g=>[g.title,g.term,g.credits,g.letter,g.points,g.category,g.omit?'是':'否',g.coursework,g.midterm,g.finalExam,g.overall])]),'text/csv;charset=utf-8')},
  creditGoal:()=>dialog('毕业学分目标',form('creditGoal',field('计划总学分',input('goal',db.profile.goal||'','number','min="0" max="500" step="0.01" required autofocus'),'full','填 0 可以取消目标。')),'compact'),
 },{
@@ -282,10 +282,10 @@ register({
    const g=grade({...v,id:f.itemKey,omit:!!v.omit})
    const duplicate=db.grades.find(a=>gradeKey(a)===gradeKey(g)&&a.id!==g.id)
    if(duplicate&&!await ask('有同名课程','同一学期已记录此课程，请确认是否要保留两次修读。','仍然保存'))return
-   db.grades=[g,...db.grades.filter(a=>a.id!==g.id)]
-   rt.gradeTerm='全部学期';await save('grades');close();render();toast('成绩已保存')
+   await commit({grades:[g,...db.grades.filter(a=>a.id!==g.id)]})
+   rt.gradeTerm='全部学期';close();render();toast('成绩已保存')
  },
- async creditGoal(v){db.profile.goal=Number(v.goal);await save('profile');close();render()},
+ async creditGoal(v){await updateProfile({goal:Number(v.goal)});close();render()},
  whatIf(v){
   const required=targetGrade(db.grades,Number(v.target),Number(v.remaining))
   $('#estimate').innerHTML=hint(required>4.3?'所需平均绩点为 '+required.toFixed(3)+'，超过 4.3。请核对目标或剩余学分。':required<=0?'按这些学分计算，现有积分已足以达到目标。':'后续课程需平均达到 '+(Math.ceil((required-1e-9)*1000)/1000).toFixed(3)+'。','Calculator',required>4.3?'warn':'')

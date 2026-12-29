@@ -1,4 +1,4 @@
-import {db,rt,api,save,onDevice} from './state.mjs'
+import {db,rt,api,updateProfile,onDevice} from './state.mjs'
 import {eventStart,when} from './domain.mjs'
 import {btn,note,hint,dialog,ask,close,toast,register,render,section,status,esc} from './ui.mjs'
 // Deliberately outside the portable profile. Another browser cannot inherit this opt-in.
@@ -79,12 +79,9 @@ function settings(){
 register({
  notifySettings:settings,
  notifyToggle:async()=>{
-  if(db.profile.notify)db.profile.notify=false
-  else{
-   if(await Notification.requestPermission()!=='granted')return toast('未获通知权限。可在浏览器的网站设置中调整。')
-   db.profile.notify=true
-  }
-  await save('profile');close();render();toast(db.profile.notify?'已启用浏览器通知':'已关闭浏览器通知')
+  const notify=!db.profile.notify
+  if(notify&&await Notification.requestPermission()!=='granted')return toast('未获通知权限。可在浏览器的网站设置中调整。')
+  await updateProfile({notify});close();render();toast(db.profile.notify?'已启用浏览器通知':'已关闭浏览器通知')
  },
  alarmMode:async(mode,b)=>{
   const prior=device(),other=rt.alarms?.enabled&&!prior

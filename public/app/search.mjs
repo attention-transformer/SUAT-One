@@ -1,4 +1,4 @@
-import {rt,db,save,mark,toggle,fav} from './state.mjs'
+import {rt,db,save,commit,mark,toggle,fav} from './state.mjs'
 import {campus,services,refs,places,placeById,landmarks,building,spotById,evidence,matches,flat,guessSpot,checklist} from './data.mjs'
 import {today,plus,fullDate,shortDate,validDate,weekday,when,id,relative,eventEnd,eventSort,eventTime,scheduleOn,stats,timeNow} from './domain.mjs'
 import {$,$$,esc,btn,ib,href,icon,section,status,panel,search,field,form,input,check,select,blank,row,reference,external,dialog,topModal,close,closeAll,did,go,emit,ask,toast,star,register,render,picks,note,hint,safeURL,more,copy} from './ui.mjs'
@@ -251,14 +251,13 @@ register({
  changeLink:id=>{close();editLink(id)},
  deleteLink:async id=>{
   if(!await ask('删除这个链接？','收藏夹会同步移除这条链接。','删除',true))return
-  db.customLinks=db.customLinks.filter(l=>l.id!==id);db.favs=db.favs.filter(k=>k!=='link:'+id);await save('customLinks','favs');close();render()
+  await commit({customLinks:db.customLinks.filter(l=>l.id!==id),favs:db.favs.filter(k=>k!=='link:'+id)});close();render()
  }
 },{
  customLink:async(v,f)=>{
    if(!v.title.trim()||!safeURL(v.url))throw new Error('请填写名称和完整的网址。')
    const key=db.customLinks.find(r=>r.id===v.id)?.id||id()
-   db.customLinks=[{title:v.title.trim(),url:safeURL(v.url),id:key},...db.customLinks.filter(r=>r.id!==key)]
-   await save('customLinks');close();render();toast('链接已保存')
+   await commit({customLinks:[{title:v.title.trim(),url:safeURL(v.url),id:key},...db.customLinks.filter(r=>r.id!==key)]});close();render();toast('链接已保存')
  }
 },{
  globalQuery:(v,b,e)=>{if(e.isComposing)return;scope='全部';refreshResults()},

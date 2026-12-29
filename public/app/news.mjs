@@ -1,5 +1,5 @@
-import {cleanFollows,followable,soon,freshMatches} from './news-focus.mjs'
-import {db,rt,save,api,refresh,mark} from './state.mjs'
+import {followsItem,cleanFollows,followable,soon,freshMatches} from './news-focus.mjs'
+import {db,rt,save,commit,api,refresh,mark} from './state.mjs'
 import {campus,refs,matches,flat,places} from './data.mjs'
 import {today,fullDate,validDate,shortDate,relative,when,offset,id} from './domain.mjs'
 import {$,$$,esc,icon,btn,ib,href,more,did,blank,dialog,close,toast,ask,section,panel,note,hint,row,reference,external,refsList,register,render,go,status,picks,star,form,field,input,area,select,check,search,download,submit,showError,emit,titlebar,subnav} from './ui.mjs'
@@ -207,9 +207,8 @@ register({
  interests:async(v,f,fd)=>{
    const next=[...new Set([...fd.getAll('interest'),...v.keywords.split(/[,，、\n]/).map(s=>s.trim()).filter(Boolean)])]
    if(next.length>32)throw new Error('请将关注项控制在 32 个以内。')
-   db.profile.followed=cleanFollows(fd.getAll('follow'));db.profile.interests=next;db.profile.newsAlert=!!v.notice
-   db.alertedNews=rt.feed.filter(interested).map(x=>x.id)
-   await save('profile','alertedNews')
+   const profile={...db.profile,followed:cleanFollows(fd.getAll('follow')),interests:next,newsAlert:!!v.notice}
+   await commit({profile,alertedNews:rt.feed.filter(n=>followsItem(n,profile)).map(x=>x.id)})
    close();render();toast('关注已更新')
  }
 },{newsQuery:v=>{rt.newsQuery=v;rt.newsLimit=25;render()}},{newsAge:v=>{rt.newsDate=v;rt.newsLimit=25;render()}})

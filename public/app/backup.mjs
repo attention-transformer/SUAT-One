@@ -74,7 +74,43 @@ export function planAcademicCopy(doc,current){
    skipped:incoming.length+grades.length-events.fresh.length-scores.fresh.length-scores.updates.length,
    next:{events:[...current.events,...events.fresh].sort(eventSort),grades:[...current.grades.map(g=>updated.get(g.id)||g),...scores.fresh]}}
 }
+// Both directions use the same reader. Validate in small batches, but never
+// write a partial result. Older v1 files can exceed 30k mail / 20k flags.
+const batch=384,maxMail=Math.floor(maxBackup/96)
+function* mailRows(items,checkOnly=false){
+ const rows=collection(items,maxMail),out=[]
+ for(let i=0;i<rows.length;i++){
+  let row
+  try{row=globalThis.CampusImport.normalizeJson(rows[i])}
+  catch{throw Error('第 '+(i+1)+' 封邮件格式不完整。请保留原文件，当前数据未更改。')}
+  if(!checkOnly)out.push(row)
+  if((i+1)%batch===0)yield {done:i+1,total:rows.length}
+ }
+ return out
+}
+async function processBatches(steps,progress){
+ let last=performance.now(),item
+ while(!(item=steps.next()).done){
+  if(progress?.(item.value)===false)throw Error('检查已取消。')
+  if(performance.now()-last<6)continue
+  if(globalThis.scheduler?.yield)await globalThis.scheduler.yield()
+  else await new Promise(ok=>setTimeout(ok,0))
+  last=performance.now()
+ }
+ return item.value
+}
+export function inspectMail(incoming,previous=0,progress){
+ ensure(previous+incoming.length<=maxMail,'邮件数量')
+ return processBatches(mailRows(incoming,true),progress)
+}
 export function restore(doc,current=defaults()){
+ const steps=restoreSteps(doc,current)
+ let item
+ do{item=steps.next()}while(!item.done)
+ return item.value
+}
+export const prepareRestore=(doc,current,progress)=>processBatches(restoreSteps(doc,current),progress)
+function* restoreSteps(doc,current,checkOnly=false){
  ensure(plain(doc)&&doc.format===label&&Number.isFinite(doc.at)&&plain(doc.data),'文件版本')
  const d=doc.data,base=defaults(),out={}
  const mail=Object.hasOwn(d,'importedMail')
@@ -100,13 +136,13 @@ export function restore(doc,current=defaults()){
  out.savedNews=record(d.savedNews||[],r=>({title:str(r.title,800,true),url:website(r.url),date:date(r.date||'',true),source:str(r.source,100),sourceName:str(r.sourceName,280),group:str(r.group,100),event:date(r.event||'',true),time:str(r.time||'',12),end:str(r.end||'',12),location:str(r.location||'',320),weekly:r.weekly===true,originals:collection(r.originals||[],200).map(u=>website(u))}))
  out.checklist=makeSet(collection(d.checklist,checklist.length).map(n=>{ensure(Number.isInteger(n)&&n>=0&&n<checklist.length,'新生清单');return n}))
  for(const key of ['lastMap','lastFrom'])out[key]=typeof d[key]==='string'&&Object.hasOwn(spotById,d[key])?d[key]:base[key]
- for(const key of ['favs','read'])out[key]=makeSet(mail?strings(d[key]):[...strings(d[key]).filter(k=>!mailKey(k)),...current[key].filter(mailKey)])
+ for(const key of ['favs','read'])out[key]=makeSet(mail?strings(d[key],maxMail):[...strings(d[key],maxMail).filter(k=>!mailKey(k)),...current[key].filter(mailKey)])
  for(const key of ['alertedNews','notified'])out[key]=strings(d[key]||[])
  if(mail){
-  out.archive=strings(d.archive)
+  out.archive=strings(d.archive,maxMail)
   ensure(plain(d.mailRules),'邮箱规则')
   out.mailRules=Object.fromEntries(Object.entries(d.mailRules).map(([k,v])=>[str(k,1300),str(v,180)]))
-  out.importedMail=collection(d.importedMail,30000).map(r=>globalThis.CampusImport.normalizeJson(r))
+  out.importedMail=yield* mailRows(d.importedMail,checkOnly)
  }
  if(d.rooms){
   const r=globalThis.CampusSchedule.normalizeData(d.rooms)
@@ -122,9 +158,17 @@ async function backupKey(password,salt){
  const seed=await crypto.subtle.importKey('raw',new TextEncoder().encode(password),'PBKDF2',false,['deriveKey'])
  return crypto.subtle.deriveKey({name:'PBKDF2',hash:'SHA-256',salt,iterations:600000},seed,{name:'AES-GCM',length:256},false,['encrypt','decrypt'])
 }
-export async function encodeBackup(doc,password=''){
- const bytes=new TextEncoder().encode(JSON.stringify(doc))
- if(bytes.length>maxBackup-128)throw new Error('单份备份上限 128 MB。请取消勾选邮件或排课快照。')
+function safeProperty(k,v){
+ if(['__proto__','constructor','prototype'].includes(k))throw Error('文件含有无法导入的字段，请保留原文件。')
+ return v
+}
+export async function encodeBackup(doc,password='',progress){
+ const study=doc.format==='suat-study/1'
+ if(study)planAcademicCopy(doc,defaults())
+ else await processBatches(restoreSteps(doc,defaults(),true),progress)
+ // No file leaves this page if any record cannot be read back.
+ const bytes=new TextEncoder().encode(JSON.stringify(doc,safeProperty))
+ if(bytes.length>maxBackup-128)throw new Error('未导出。单份备份上限 128 MB，请保留原始邮件与排课文件，取消勾选对应内容后重试。')
  if(!password){
    if(doc.format==='suat-study/1')throw new Error('学业文件需要设置备份密码。')
    if(doc.data?.importedMail)throw new Error('导入的邮件需要设置备份密码。')
@@ -149,10 +193,7 @@ export async function decodeBackup(bytes,password=''){
    }catch{throw new Error('密码不正确或文件已损坏。')}
  }
  try{
-  return JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes),(k,v)=>{
-   if(['__proto__','constructor','prototype'].includes(k))throw Error()
-   return v
-  })
+  return JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes),safeProperty)
  }catch{throw new Error('无法识别此备份，请确认文件来自深理日常。')}
 }
 

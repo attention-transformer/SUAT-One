@@ -1,4 +1,5 @@
-import {db,rt,save,api,refresh} from './state.mjs'
+import {inspectMail} from './backup.mjs'
+import {db,rt,commit,updateProfile,checkpoint,api,refresh} from './state.mjs'
 import {when} from './domain.mjs'
 import {$,esc,btn,dialog,close,toast,ask,section,note,hint,register,render,status,emit} from './ui.mjs'
 export const watcher={handle:null,seen:new Map(),since:0,checked:0,imported:0,problems:0,skipped:0,pending:0,checking:false,message:'',token:0}
@@ -26,7 +27,7 @@ export async function scanFolder(w=watcher){
  w.checking=true;w.message='';w.pending=0;w.problems=0;w.skipped=0;repaint()
  try{
   if(await folder.queryPermission({mode:'read'})!=='granted'){stopFolder();toast('已失去目录读取权限，已停止检查。');return}
-  const known=new Set([...rt.localMail,...db.importedMail].map(row=>globalThis.CampusImport.identity(row)))
+  const guard=checkpoint(),known=new Set([...rt.localMail,...db.importedMail].map(row=>globalThis.CampusImport.identity(row)))
   const added=[],seen=new Map(w.seen)
   let count=0,size=0
   for await(const entry of folder.values()){
@@ -49,9 +50,13 @@ export async function scanFolder(w=watcher){
   }
   if(w.token!==token)return
   if(added.length){
-   const previous=db.importedMail
-   db.importedMail=[...added,...previous]
-   if(!await save('importedMail')){db.importedMail=previous;throw new Error('storage')}
+   try{
+    await inspectMail(added,db.importedMail.length,()=>w.token===token)
+    if(w.token!==token)return
+    await commit({importedMail:[...added,...db.importedMail]},guard)
+   }
+   catch(error){w.message=error.message;return}
+   if(w.token!==token)return
    w.imported+=added.length
    if(rt.view==='inbox'&&rt.tab==='mail'&&!$('dialog[open]')&&!$('input:focus'))render()
    toast('本机文件夹新增 '+added.length+' 封')
@@ -80,8 +85,7 @@ register({
  readFolder:()=>scanFolder(),
  stopFolder:()=>{stopFolder();toast('文件夹已断开，导入副本保留在本机')},
  approvalNote:async()=>{
-  db.profile.waitingApproval=!db.profile.waitingApproval
-  await save('profile')
+  await updateProfile({waitingApproval:!db.profile.waitingApproval})
   if(db.profile.waitingApproval&&rt.backend){
    if(rt.mail.auto)await api('mail/pause',{})
    else if(rt.mail.activity==='authorizing')await api('mail/cancel',{})

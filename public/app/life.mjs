@@ -1,5 +1,5 @@
 import './dorm-ui.mjs'
-import {rt,db,save} from './state.mjs'
+import {rt,db,commit,updateProfile} from './state.mjs'
 import {places,placeById,services,refs,matches} from './data.mjs'
 import {id,today,timeNow,plus,fullDate,shortDate,eventSort,eventEnd,relative,validDate,offset} from './domain.mjs'
 import {$,$$,esc,icon,btn,ib,href,more,did,blank,dialog,topModal,close,ask,toast,copy,section,panel,note,hint,row,reference,external,refsList,register,render,go,status,picks,form,field,input,area,select,check,search,download,submit,eventRow,emit} from './ui.mjs'
@@ -77,12 +77,12 @@ register({
  budget:()=>dialog('设置每月预算',form('budget',field('每月预算（元）',input('budget',db.profile.budget||'','number','min="0" max="10000000" step="0.01" inputmode="decimal" required autofocus'),'full','同一预算用于每个月，填 0 可关闭显示。')),'compact'),
  deleteBill:async key=>{
   if(!await ask('删除这笔账目？','当月统计将重新计算。','删除',true))return
-  db.bills=db.bills.filter(b=>b.id!==key);await save('bills');close();render();toast('已删除账目')
+  await commit({bills:db.bills.filter(b=>b.id!==key)});close();render();toast('已删除账目')
  },
  deleteRating:async key=>{
   if(!await ask('删除到访记录？','本次评分和备注将从浏览器移除。','删除',true))return
   const e=ratingById(key)
-  db.ratings=db.ratings.filter(b=>b.id!==key);await save('ratings');close();render();refreshRatings(e?.place)
+  await commit({ratings:db.ratings.filter(b=>b.id!==key)});close();render();refreshRatings(e?.place)
  },
  allRatings:()=>dialog('到访记录','<div class="all-ratings">'+myRatings('',db.ratings.length)+'</div>'),
  exportBills:()=>download('生活账本_'+monthNow()+'.csv',csv([['日期','收支','类别','金额','备注'],...monthlyBills().map(b=>[b.date,b.income?'收入':'支出',b.type,b.amount.toFixed(2),b.note])]),'text/csv;charset=utf-8')
@@ -91,17 +91,16 @@ register({
   const amount=Number(v.amount)
   if(!validDate(v.date)||!kinds.includes(v.type)||!Number.isFinite(amount)||amount<.01||amount>1e7)throw new Error('请检查类别、金额和日期。')
   const record={id:v.id||id(),type:v.type,income:v.flow==='收入',date:v.date,note:v.note.trim(),amount:Math.round(amount*100)/100}
-  db.bills=[record,...db.bills.filter(b=>b.id!==record.id)];rt.ledgerMonth=v.date.slice(0,7)
-  await save('bills');close();render();toast('已记录 '+money(record.amount),'',{text:'看账本',act:'go',id:'campus/life'})
+  await commit({bills:[record,...db.bills.filter(b=>b.id!==record.id)]})
+  rt.ledgerMonth=v.date.slice(0,7);close();render();toast('已记录 '+money(record.amount),'',{text:'看账本',act:'go',id:'campus/life'})
  },
  budget:async v=>{
-  db.profile.budget=Math.round(Number(v.budget)*100)/100
-  await save('profile');close();render();toast('预算已更新')
+  await updateProfile({budget:Math.round(Number(v.budget)*100)/100});close();render();toast('预算已更新')
  },
  review:async v=>{
   if(!Object.hasOwn(placeById,v.place)||!validDate(v.date)||v.date>today()||![1,2,3,4,5].includes(+v.score))throw new Error('请核对地点、到访日期与评分。')
   const item={id:v.id||id(),place:v.place,date:v.date,note:v.note.trim(),score:+v.score}
-  db.ratings=[item,...db.ratings.filter(b=>b.id!==item.id)];await save('ratings');close();render();refreshRatings(v.place);toast('到访记录已保存')
+  await commit({ratings:[item,...db.ratings.filter(b=>b.id!==item.id)]});close();render();refreshRatings(v.place);toast('到访记录已保存')
  }
 },{},{ledgerMonth:v=>{if(validDate(v+'-01')){rt.ledgerMonth=v;rt.page=1;render()}}})
 function refreshRatings(place){

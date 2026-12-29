@@ -8,7 +8,7 @@ let at
 async function exercise(ui,create){
  const {p,go,click,main,top,choose,inModal,fill,change,send,close,noDialog,expect,errors,screenshot,inspect,fileMode,width}=ui
  const shot=async label=>{at=label;const problems=await inspect(at);if(problems.length||process.env.SHOTS==='yes')await screenshot(label);assert.deepEqual(problems,[]);stages.push(width+' '+label)}
- const clear=async()=>{while(await p.locator('dialog[open]').count())await close()}
+ const clear=ui.discardDialogs
  const save=async(action,filename)=>{
   const [d]=await Promise.all([p.waitForEvent('download'),action()])
   const dest=path.join(caseRoot,width+'-'+filename)

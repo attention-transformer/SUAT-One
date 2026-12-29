@@ -1,6 +1,6 @@
 import {followsItem,newsDate} from './news-focus.mjs'
 import {readingSource} from './mp-issues.mjs'
-import {db,rt,save,loadWeather,mark} from './state.mjs'
+import {db,rt,save,updateProfile,loadWeather,mark} from './state.mjs'
 import {map,refs,flat,building,spotById,photoIds,places,guessSpot} from './data.mjs'
 import {today,shortDate,fullDate,weekday,relative,when,timeNow,eventStart,eventEnd,eventSort,eventTime,scheduleOn,offset,plus,min} from './domain.mjs'
 import {$,$$,esc,icon,asset,btn,ib,href,more,did,blank,dialog,close,toast,section,panel,note,hint,row,reference,external,refsList,mapButton,worldButton,register,render,go,eventRow,week,dayPager,status,picks,star,form,field,check} from './ui.mjs'
@@ -141,6 +141,6 @@ register({
  shortcuts:async(v,f,data)=>{
   const keys=data.getAll('quick')
   if(keys.length<4||keys.length>8)throw new Error('请选择 4 至 8 个入口。')
-  db.profile.shortcuts=keys;await save('profile');close();render()
+  await updateProfile({shortcuts:keys});close();render()
  }
 })

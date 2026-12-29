@@ -1,4 +1,4 @@
-import {rt,db,save,fav,changeSet} from './state.mjs'
+import {rt,db,commit,fav,changeSet} from './state.mjs'
 import {services,places,placeById,refs,campus,checklist,matches} from './data.mjs'
 import {today,fullDate,shortDate,eventEnd,eventSort} from './domain.mjs'
 import {$,$$,esc,icon,btn,ib,href,more,did,blank,dialog,topModal,close,ask,toast,copy,section,panel,note,hint,row,reference,external,refsList,register,render,go,status,picks,star,form,field,input,area,select,check,search,download,submit,eventRow,emit,mapButton,worldButton,titlebar,subnav,asset} from './ui.mjs'
@@ -90,7 +90,7 @@ register({
  serviceGroup:v=>{rt.serviceGroup=v;render()},clearServices:()=>{rt.query='';rt.serviceGroup='全部';rt.filters.starServices=false;render()},
  book:chapter,bookService:key=>{close();showService(key)},bookSection:v=>{rt.handbookGroup=v;render()},
  freshEvent:i=>openEvent({title:checklist[+i],kind:'待办',date:today(),source:'校园生活'}),
- clearChecklist:async()=>{if(await ask('重置报到进度？','取消现有勾选，已经创建的日程会保留。','重置')){db.checklist=[];await save('checklist');render()}}
+ clearChecklist:async()=>{if(await ask('重置报到进度？','取消现有勾选，已经创建的日程会保留。','重置')){await commit({checklist:[]});render()}}
 },{},{campusQuery:v=>{rt.query=v;rt.page=1;render()}},{
  serviceMobile:v=>{rt.serviceGroup=v;render()},
  starServices:(v,b)=>{rt.filters.starServices=b.checked;render()},

@@ -1,4 +1,4 @@
-import {rt,db,api,save} from './state.mjs'
+import {rt,db,api,commit} from './state.mjs'
 import {guessSpot,periods} from './data.mjs'
 import {today,timeNow,fullDate,shortDate,validDate,min,hhmm} from './domain.mjs'
 import {studyWindows,roomDirectory,withPersonal,matchRooms,normalizeQuery,roomSearch,placeName,unique} from './room-query.mjs'
@@ -210,7 +210,7 @@ register({
   rt.roomLimit=perPage;rt.room={date:history.info.last};render();reveal($('.room-find .section'),true)
  },
  endHistory:()=>{rt.roomHistory=null;rt.room=rt.roomPrevious||null;rt.roomPrevious=null;rt.roomLimit=perPage;render();reveal($('.room-find .section'),true)},
- clearRooms:async()=>{if(!await ask('删除教室排课快照？','个人课程会保留。','删除',true))return;db.rooms=null;db.roomsInfo=null;rt.room=null;rt.roomLimit=perPage;await save('rooms','roomsInfo');render()},
+ clearRooms:async()=>{if(!await ask('删除教室排课快照？','个人课程会保留。','删除',true))return;await commit({rooms:null,roomsInfo:null});rt.room=null;rt.roomLimit=perPage;render()},
  roomDetail:raw=>{
    const [campus,building,room,date,from,until]=JSON.parse(raw)
    const text=campus+' '+placeName({building,room}),spot=guessSpot(text)

@@ -1,6 +1,6 @@
 import QRCode from 'qrcode'
 import {imageCode} from './qr-read.mjs'
-import {db,rt,save} from './state.mjs'
+import {db,rt,commit} from './state.mjs'
 import {postTypes,cleanPost,asCode,fromCode,newPost,postStatus,asText} from './post.mjs'
 import {today,plus,validDate,id,offset,when,shortDate,fullDate,relative} from './domain.mjs'
 import {matches,guessSpot} from './data.mjs'
@@ -103,7 +103,7 @@ function leadDetail(key){
 }
 async function changePost(key,field){
  const p=getPost(key);if(!p)return
- p[field]=!p[field];await save('board');close();render()
+ await commit({board:db.board.map(r=>r===p?{...p,[field]:!p[field]}:r)});close();render()
 }
 register({
  post:showPost,postEdit:editPost,postShare:sharePost,
@@ -121,7 +121,7 @@ register({
  postHide:key=>changePost(key,'hidden'),
  postRemove:async key=>{
   if(!await ask('删除这条信息？','只会删除本机的副本。已分享的图片、文字和日程不受影响。','删除',true))return
-  db.board=db.board.filter(p=>p.id!==key);await save('board');close();render();toast('已删除')
+  await commit({board:db.board.filter(p=>p.id!==key)});close();render();toast('已删除')
  },
  trackLead:key=>editLead(tracking(key)||{}),leadDetail,updateLead:key=>{close();editLead(tracking(key))},
  filterLeads:v=>{rt.progress=v;render()},
@@ -131,15 +131,13 @@ register({
  },
  deleteLead:async key=>{
   if(!await ask('删除这条记录？','相关日程会保留。','删除',true))return
-  db.applications=db.applications.filter(p=>p.id!==key)
-  await save('applications');close();render();toast('记录已删除')
+  await commit({applications:db.applications.filter(p=>p.id!==key)});close();render();toast('记录已删除')
  }
 },{
  editPost:async(v,f)=>{
   const item=newPost(v),prior=getPost(v.postId)
-  if(prior?.own){item.id=prior.id;Object.assign(prior,item)}
-  else db.board.unshift(item)
-  await save('board');rt.boardState='进行中';rt.query='';rt.boardType='全部类型'
+  if(prior?.own)item.id=prior.id
+  await commit({board:prior?.own?db.board.map(p=>p===prior?{...prior,...item}:p):[item,...db.board]});rt.boardState='进行中';rt.query='';rt.boardType='全部类型'
   f.closest('dialog').close();render();showPost(item.id)
  },
  readPost:async(v,f,fd)=>{
@@ -151,8 +149,11 @@ register({
   if(match)throw new Error('本机已有相同内容，可在互助信息里查找。')
   const el=dialog('确认接收',preview(item)+hint('本机无法核实这条信息的身份与来源，请自行核实。','Info')+`<div class="formend">${btn('取消','close')}<button type="button" class="btn primary" data-accept>保存到本机</button></div>`)
   $('[data-accept]',el).onclick=async e=>{
-   e.currentTarget.disabled=true
-   db.board.unshift(item);await save('board');el.close();f.closest('dialog').close()
+   const button=e.currentTarget
+   button.disabled=true
+   try{await commit({board:[item,...db.board]})}
+   catch(error){button.disabled=false;return toast(error.message,'error-toast')}
+   el.close();f.closest('dialog').close()
    rt.boardState='收到的';rt.boardType='全部类型';rt.query='';render();toast('已保存在本机')
   }
  },
@@ -163,9 +164,7 @@ register({
   if(!trackTypes.includes(v.type)||!progressTypes.includes(v.stage))throw new Error('请检查跟进类型或进度。')
   const t={title:v.title.trim(),type:v.type,stage:v.stage,date:v.date,note:v.note.trim(),url:safeURL(v.url),at:Date.now()}
   const prior=tracking(v.id)
-  if(prior)Object.assign(prior,t)
-  else db.applications.unshift({...t,id:id()})
-  await save('applications');f.closest('dialog').close();render();toast('已存入我的跟进','',{text:'查看',act:'go',id:'explore/trail'})
+  await commit({applications:prior?db.applications.map(p=>p===prior?{...p,...t}:p):[{...t,id:id()},...db.applications]});f.closest('dialog').close();render();toast('已存入我的跟进','',{text:'查看',act:'go',id:'explore/trail'})
  }
 },{
  boardQuery:v=>{rt.query=v;rt.page=1;render()},

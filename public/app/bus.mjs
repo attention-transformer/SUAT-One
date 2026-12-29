@@ -1,4 +1,4 @@
-import {rt,db,save} from './state.mjs'
+import {rt,db,commit} from './state.mjs'
 import {busLines,refs,matches} from './data.mjs'
 import {id,today,timeNow,min,plus,shortDate,fullDate,relative,validTime,validDate,parseTimetable,bestBus} from './domain.mjs'
 import {$,$$,esc,icon,btn,ib,href,more,did,blank,dialog,topModal,close,ask,toast,copy,section,panel,note,hint,row,reference,external,refsList,register,render,go,status,picks,form,field,input,area,select,check,search,download,submit,mount} from './ui.mjs'
@@ -104,7 +104,7 @@ register({
  },
  deleteBus:async key=>{
   const b=busRecord(key);if(!b||!await ask('删除该日时刻？',b.date+' 的 '+b.line+' 线时刻将被移除，已创建的日程会保留。','删除',true))return
-  db.bus=db.bus.filter(r=>r.id!==key);await save('bus');render();toast('时刻已删除')
+  await commit({bus:db.bus.filter(r=>r.id!==key)});render();toast('时刻已删除')
  }
 },{
  busFind:(v,f)=>{routeRead(f);$('#live-bus')?.scrollIntoView({block:'nearest'})},
@@ -114,8 +114,7 @@ register({
    const conflict=db.bus.find(b=>b.line===v.line&&b.date===v.date&&b.id!==v.id)
    if(conflict&&!await ask('替换已有时刻？',fullDate(v.date)+' 的 '+v.line+' 线已存有 '+conflict.times.length+' 个时刻。','替换'))return
    const key=v.id||id()
-   db.bus=[{id:key,times,line:v.line,date:v.date,note:v.note.trim()},...db.bus.filter(b=>b.id!==v.id&&b!==conflict)]
-   await save('bus');close();rt.busTab=v.line;rt.busDate=v.date;render();toast('已保存 '+times.length+' 个发车时间')
+   await commit({bus:[{id:key,times,line:v.line,date:v.date,note:v.note.trim()},...db.bus.filter(b=>b.id!==v.id&&b!==conflict)]});close();rt.busTab=v.line;rt.busDate=v.date;render();toast('已保存 '+times.length+' 个发车时间')
  }
 },{},{busDate:jumpDate,boardAt:(v,e)=>routeRead(e.form),alightAt:(v,e)=>routeRead(e.form)})
 mount.campus=()=>{if(rt.tab==='bus')mountBus()}

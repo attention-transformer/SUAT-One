@@ -1,4 +1,5 @@
-import {db,rt,save,mark,api,refresh,changeSet,fav,onDevice} from './state.mjs'
+import {inspectMail} from './backup.mjs'
+import {db,rt,save,commit,checkpoint,mark,api,refresh,changeSet,fav,onDevice} from './state.mjs'
 import {matches,guessSpot,colors} from './data.mjs'
 import {today,cst,fullDate,relative,shortDate,when,eventStart,validDate} from './domain.mjs'
 import {$,$$,esc,icon,btn,ib,href,more,did,blank,dialog,close,topModal,toast,ask,section,panel,note,hint,row,reference,external,refsList,mapButton,worldButton,register,render,go,status,picks,star,form,field,input,area,select,check,search,download,submit,showError,emit} from './ui.mjs'
@@ -255,31 +256,31 @@ register({
   updateSubject()
  },
  rules:()=>dialog('分类规则',note('在邮件详情中可调整发件人分组、单封邮件类型和讲座领域。现有规则 '+Object.keys(db.mailRules).length+' 条。')+`<div class="mini-actions">${btn('恢复自动判断','resetRules','','Undo2')}</div>`),
- resetRules:async()=>{if(await ask('清除分类规则？','将恢复全部自动判断。','清除',true)){db.mailRules={};save('mailRules');close();render()}},
+ resetRules:async()=>{if(await ask('清除分类规则？','将恢复全部自动判断。','清除',true)){await commit({mailRules:{}});close();render()}},
  mailImport:()=>dialog('导入邮件文件',form('letters',field('选择 EML、MBOX 或 JSON',input('files','','file','multiple required accept=".eml,.mbox,.json"'),'full','每批总大小不超过 32 MB。')+hint('文件在此浏览器中解析并保存为本机副本。正文显示为纯文字，链接由你决定是否打开。','Lock','full'),'解析并预览')),
  async removeLetter(key){
   if(!await ask('删除这封导入的副本？','不会改动原始文件或远端邮箱。','删除',true))return
-  db.importedMail=db.importedMail.filter(m=>keyOf(m)!==key);await save('importedMail');close();render()
+  await commit({importedMail:db.importedMail.filter(m=>keyOf(m)!==key)});close();render()
  },
  async clearImported(){
+  const guard=checkpoint()
   if(!await ask('清空已导入的邮件副本？','仅删除网页中通过文件导入的 '+db.importedMail.length+' 封副本。','清空',true))return
-  stopFolder();db.importedMail=[];await save('importedMail');render()
+  await commit({importedMail:[]},guard);stopFolder();render()
  },
  async confirmLetters(_,b){
   const d=b.closest('dialog')
   b.disabled=true
   const rows=d.rows
-  db.importedMail=[...rows,...db.importedMail]
-  const ok=await save('importedMail')
-  if(!ok){db.importedMail=db.importedMail.slice(rows.length);b.disabled=false;throw new Error('本机空间不足，请缩小文件范围。')}
+  try{await commit({importedMail:[...rows,...db.importedMail]},d.guard)}
+  finally{b.disabled=false}
   d.close();rt.mailFilter='全部';rt.mailType='全部';rt.mailQuery='';go('inbox/mail');toast('已导入 '+rows.length+' 封邮件')
  }
 },{
  syncOptions:async v=>{await send('config',{days:Number(v.days),minutes:Number(v.minutes),auto:!!v.auto,keep:!!v.keep});close();await refresh(true);changed()},
- mailTypeEditor:(v,f)=>{
+ mailTypeEditor:async(v,f)=>{
   const {key,sender}=f.rule,copy={...db.mailRules}
   for(const [k,val] of [[sender,v.group],['type/'+key,v.type],['subject/'+key,v.subject]])if(!val||val==='自动判断')delete copy[k];else copy[k]=val
-  db.mailRules=copy;save('mailRules');close();close();mailDetail(key);render()
+  await commit({mailRules:copy});close();close();mailDetail(key);render()
  },
  async letters(v,f,fd){
   const files=fd.getAll('files')
@@ -287,8 +288,11 @@ register({
   const {rows,errors}=await globalThis.CampusImport.parseFiles(files)
   const seen=new Set(messages().map(keyOf)),items=rows.filter(m=>{const key=keyOf(m);if(seen.has(key))return false;seen.add(key);return true})
   if(!items.length)throw new Error(errors[0]||'没有新邮件，已有副本已跳过。')
+  const guard=checkpoint()
+  await inspectMail(items,db.importedMail.length,()=>f.closest('dialog')?.open===true)
+  if(!f.closest('dialog')?.open)return
   const d=dialog('核对邮件副本',note('将添加 '+items.length+' 封，已跳过 '+(rows.length-items.length)+' 封重复。')+(errors.length?hint(errors.slice(0,4).join('，'),'TriangleAlert','warn'):'')+
    `<div class="preview-lines">${items.slice(0,30).map(m=>`<div class="preview-row"><strong>${esc(m.subject||'无主题')}</strong><span>${esc(m.senderName||m.senderEmail||'')}　${esc(when(m.date))}</span></div>`).join('')}</div><div class="formend">${btn('取消','close')}${btn('保存到本机','confirmLetters','','Check','btn primary')}</div>`)
-  d.rows=items;f.closest('dialog').close()
+  d.guard=guard;d.rows=items;f.closest('dialog').close()
  }
 },{mailQuery:v=>{rt.mailQuery=v;rt.newsLimit=25;render()}},{mailType:v=>{rt.mailType=v;render()},pastMail:(v,el)=>{rt.showPast=el.checked;render()}})

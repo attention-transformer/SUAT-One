@@ -3,7 +3,7 @@ const {run,day}=require('./browser-kit.cjs')
 const assert=require('node:assert/strict')
 async function exercise(ui){
  const {p,go,click,choose,top,expect,fill,change,send,close,width,fileMode,inspect,screenshot}=ui
- const clear=async()=>{while(await p.locator('dialog[open]').count())await close()}
+ const clear=ui.discardDialogs
  const check=async label=>{
   const errs=await inspect(label)
   if(process.env.SHOTS==='yes'||errs.length)await screenshot(label)

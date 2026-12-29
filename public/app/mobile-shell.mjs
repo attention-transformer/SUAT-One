@@ -3,7 +3,7 @@
 // goes into the native summary or the widget payload.
 import {db,rt} from './state.mjs'
 import {today,validDate,when} from './domain.mjs'
-import {go,emit,close,closeAll,ask,topModal,safeURL,toast} from './ui.mjs'
+import {go,emit,dismissDialogs,topModal,safeURL,toast} from './ui.mjs'
 import {syncNow,cloud,publicRefresh,directNews,remote} from './sync-manager.mjs'
 import {prioritized} from './news-focus.mjs'
 import {toICS} from './imports.mjs'
@@ -27,40 +27,11 @@ export function launchPhone(){
  // Do not poll until the native page transition has made the board visible.
  // Otherwise the first request is rejected as busy for an entire refresh cycle.
  window.suatBoardShown=false
- let timer,routeSerial,confirming=false
- // Track only whether the user edited a sheet. Never copy form contents to
- // native code. Read-only panels can close without a redundant confirmation.
- const editors=new Set('addTrack bill budget cityPlan creditGoal customLink dormRepair editLead editPost eventEditor grade interests laundry mailTypeEditor parseNotice profileEdit readReservation recordBus reserveReminder selfCheck shortcuts splitUtilities termEditor'.split(' '))
- const changed=new WeakSet()
- const mark=e=>{
-  const target=e.target,form=target.closest('form[data-form]'),sheet=form?.closest('dialog[open]')
-  if(sheet&&editors.has(form.dataset.form)&&target.type!=='search')changed.add(sheet)
- }
- for(const name of ['input','change'])document.addEventListener(name,mark,true)
+ let timer,routeSerial
  async function leave(all=false){
-  const sheet=topModal()
-  if(!sheet){bridge({type:'home'});return}
-  if(confirming){if(!all)close();return}
-  const active=all?[...document.querySelectorAll('dialog[open]')]:[sheet]
-  if(active.some(d=>changed.has(d))){
-   confirming=true
-   const ok=await ask('放弃未保存的修改？','取消可继续编辑，已保存的记录不会受影响。','放弃修改',true)
-   confirming=false
-   if(!ok||topModal()!==sheet)return
-  }
-  if(all){closeAll();bridge({type:'home'})}
-  else close()
+  if(!topModal()){bridge({type:'home'});return}
+  if(await dismissDialogs(all)&&all)bridge({type:'home'})
  }
- document.addEventListener('cancel',e=>{
-  if(e.target===topModal()&&changed.has(e.target)){e.preventDefault();leave()}
- },true)
- document.addEventListener('click',e=>{
-  const current=topModal()
-  if(!current||!changed.has(current))return
-  if(e.target===current||e.target.closest('.dialog-head [data-act="close"]')){
-   e.stopImmediatePropagation();e.preventDefault();leave()
-  }
- },true)
  const reportSoon=()=>{clearTimeout(timer);timer=setTimeout(report,100)}
  for(const name of ['suat-committed','suat-storage','suat-sync-state','suat-data'])window.addEventListener(name,reportSoon)
  document.addEventListener('click',ev=>{
@@ -89,7 +60,10 @@ export function launchPhone(){
   if(cmd.type!=='route'||typeof cmd.route!=='string'||!/^([a-z]+)(\/[a-z]+)?$/.test(cmd.route))return
   routeSerial=cmd.serial
   const date=validDate(cmd.date)?cmd.date:''
-  go(cmd.route+(date?'?date='+date:''))
+  if(!await go(cmd.route+(date?'?date='+date:''))){
+   bridge({type:'routeReady',serial:cmd.serial})
+   return
+  }
   setTimeout(()=>{
    if(routeSerial!==cmd.serial)return
    // Acknowledge after the new view has rendered, including its sheet if any.

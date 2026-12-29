@@ -1,4 +1,5 @@
-import {db,rt,save} from './state.mjs'
+import {editSafely,applyAction,undoEvent} from './event-editor.mjs'
+import {db,rt,save,updateProfile,commit,checkpoint} from './state.mjs'
 import {kinds,spotById,landmarks,guessSpot,building,colors,periods} from './data.mjs'
 import {today,timeNow,hhmm,plus,validDate,validTime,shortDate,fullDate,weekStart,weekday,dayIndex,relative,id,cleanEvent,offset,eventTime,eventSort,scheduleOn,eventStart,eventEnd,hasOverlap,overlapping,duplicateKey,repeated,previewImport,min,freeTime} from './domain.mjs'
 import {$,$$,esc,attr,icon,btn,ib,href,more,did,blank,dialog,topModal,close,ask,toast,download,submit,form,field,input,area,select,check,reference,external,section,subnav,panel,note,hint,row,titlebar,mapButton,worldButton,render,go,emit,register,mount,eventRow,week,dayPager,status,picks} from './ui.mjs'
@@ -8,7 +9,6 @@ export const addBtn=(name='新建日程',kind='',cls='btn primary')=>btn(name,'n
 export const importBtn=(name='导入课表',mode='课程',cls='btn')=>btn(name,'import',mode,'FileUp',cls)
 const event=id=>db.events.find(e=>e.id===id)
 const labelFor=e=>e.kind==='考试'?'考试':e.kind==='课程'?'课程':'日程'
-const isClass=e=>e.kind==='课程'
 const reminders=[[-1,'不提醒'],[0,'准时'],[5,'提前 5 分钟'],[10,'提前 10 分钟'],[15,'提前 15 分钟'],[30,'提前半小时'],[60,'提前 1 小时'],[120,'提前 2 小时'],[720,'提前 12 小时'],[1440,'提前 1 天'],[2880,'提前 2 天'],[10080,'提前 1 周']]
 export function openEvent(draft={}){
  const editing=!!draft.id&&!!event(draft.id),kind=draft.kind||'待办'
@@ -36,6 +36,7 @@ export function openEvent(draft={}){
  const el=dialog(editing?'编辑'+labelFor(e):'新建'+(kind==='待办'?'日程':kind),form('eventEditor',formBody,editing?'保存修改':'加入日程',btn('取消','close')),'editor')
  const f=$('form',el)
  f.draft=e
+ f.base=editing?cleanEvent(draft):null
  const sync=()=>{
    const location=f.elements.location.value
    const place=f.elements.place.value||guessSpot(location)
@@ -77,7 +78,7 @@ export function showEvent(key){
  ${linked?`<div class="mini-actions">${mapButton(e.place,'查看'+building(e.place))}${worldButton(e.place)}${btn('路线参考','routeTo',e.place,'Route','btn')}</div>`:''}
  <div class="mini-actions">${btn('编辑','editEvent',key,'Pencil')}${btn('系统日历','oneICS',key,'CalendarPlus')}${btn(e.done?'恢复':'完成','finish',key,'Check')}</div>
  <div class="formend spread">${btn('删除本次','deleteOne',key,'Trash2','text-danger')}${siblings>1?btn('管理同组 '+siblings+' 项','series',e.group,'Layers','link'):''}</div>`
- dialog('日程详情',out)
+ dialog('日程详情',out).eventBase=structuredClone(e)
 }
 export async function addEvents(rows,label='日程'){
  const {fresh,duplicates,conflicts}=previewImport(rows,db.events)
@@ -191,13 +192,12 @@ register({
  newSlot:pair=>{const [date,band]=pair.split('|'),index={上午:0,下午:4,晚上:8}[band];openEvent({date,kind:'课程',start:db.profile.periods[index][0],end:db.profile.periods[index+1][1]})},
  event:showEvent,
  editEvent:key=>{const e=event(key);if(topModal())close();if(e)openEvent(e)},
- async finish(key){
-   const e=event(key);if(!e)return
-   e.done=!e.done;await save('events');if(topModal())close();render();toast(e.done?'已完成':'已恢复','',''+key?{text:'撤销',act:'finish',id:key}:null)
- },
+ undoEvent,
+ finish:key=>applyAction('toggle',topModal()?.eventBase||event(key)),
  async deleteOne(key){
-  const e=event(key);if(!e||!await ask('删除这条安排？',e.title+'　'+fullDate(e.date),'删除',true))return
-  db.events=db.events.filter(r=>r.id!==key);await save('events');close();render();toast('已删除')
+  const sheet=topModal(),e=sheet?.eventBase||event(key)
+  if(!e||!await ask('删除这条安排？',e.title+'　'+fullDate(e.date),'删除',true))return
+  await applyAction('delete',e,sheet)
  },
  series:group=>{
   const set=db.events.filter(e=>e.group===group)
@@ -223,11 +223,14 @@ register({
  async eventEditor(v,f){
   const origin=f.draft
   const row=cleanEvent({...origin,...v,termCourse:false,termExam:false,term:['课程','考试'].includes(v.kind)?v.term:'',lead:v.start?v.lead:-1,seat:v.kind==='考试'?v.seat:'',teacher:v.kind==='课程'?v.teacher:''})
-  if(origin.id){
-   const hits=overlapping(row,db.events)
-   if(hits.length&&!await ask('仍然修改？','新时间与 '+hits.map(x=>x.title).join('、')+' 重叠。','保留修改'))return
-   db.events=db.events.map(e=>e.id===origin.id?row:e).sort(eventSort)
-   if(await save('events'))toast('修改已保存')
+  if(f.base){
+   const saved=await editSafely(f.base,row,f)
+   if(!saved)return
+   if(saved.copy){
+    if(!await addEvents([saved.copy]))return
+   }else{
+    row.date=saved.date;toast('修改已保存')
+   }
   }else if(!await addEvents(repeated(Number(v.every),row,v.until)))return
   rt.date=row.date;f.closest('dialog').close();render()
  },
@@ -238,8 +241,8 @@ register({
   if(excluded.some(d=>!validDate(d)))throw new Error('停课日期格式应为 YYYY-MM-DD。')
   const grid=periods.map((_,i)=>[v['from'+i],v['to'+i]])
   if(grid.some(([a,b],i)=>!validTime(a)||!validTime(b)||a>=b||i&&a<grid[i-1][1]))throw new Error('节次时间不能倒置或重叠。')
-  Object.assign(db.profile,{weekOne:v.weekOne,lastDate:v.lastDate,exclusions:excluded,periods:grid})
-  await save('profile');close();render();toast('已更新学期设置')
+  await updateProfile({weekOne:v.weekOne,lastDate:v.lastDate,exclusions:excluded,periods:grid})
+  close();render();toast('已更新学期设置')
  },
  exportCalendar(v){
   const events=calendarRange(v)
@@ -253,10 +256,10 @@ register({
  }
 },{},{examTerm:v=>{rt.examTerm=v;render()}})
 async function deleteSeries(group,all){
- const test=e=>e.group===group&&(all||e.date>=today()),count=db.events.filter(test).length
+ const guard=checkpoint(),test=e=>e.group===group&&(all||e.date>=today()),count=db.events.filter(test).length
  if(!count)return toast('没有要删除的安排')
  if(!await ask('移除 '+count+' 项安排？','删除后无法自动恢复。','确认移除',true))return
- db.events=db.events.filter(e=>!test(e));await save('events')
+ await commit({events:db.events.filter(e=>!test(e))},guard)
  for(const d of $$('dialog[open]'))d.close()
  render();toast('已移除 '+count+' 项安排')
 }
