@@ -13,22 +13,22 @@ function checkTime(t){
  return stamp.startsWith(today()+' ')?stamp.slice(11):stamp
 }
 
-export function imapPanel(){
+export function imapPanel(detail=false){
  const s=rt.mail?.imap
  if(!s||!rt.backend)return ''
  const name=s.progress?'正在接收 '+s.progress.done+' / '+s.progress.total:s.activity==='connecting'?'正在验证收件箱':s.activity==='saving'?'正在保存':s.activity?'正在检查新邮件':
   s.issue?'连接需要处理':s.paused&&s.active?'已暂停':s.connected?s.watching?'正在监听新邮件':'定时收信':'未连接'
  const actions=[]
  const action=(label,cmd,icon,cls='btn')=>actions.push(btn(label,'imapCommand',cmd,icon,cls))
- if(!s.active&&!s.count&&!s.activity)actions.push(btn(s.issue?'重新连接':'连接学校邮箱','imapDialog','','Mail','btn primary'))
+ if(!s.active&&!s.count&&!s.activity)actions.push(btn(s.issue?'重新连接':'连接学校邮箱','imapDialog',allowed(s)&&(!s.issue||s.method==='mailbox')?'mailbox':'client','Mail','btn primary'))
  if(s.active&&!s.activity){
   if(s.paused)action('继续收信','resume','RefreshCw')
   else {action('立即检查','pull','RefreshCw');action('暂停','pause','Pause','link')}
  }
  if(s.keep||s.active||s.activity||s.count||s.issue)action(s.activity?'停止并移除':'移除授权','forget','Unlink','text-danger')
- const label=s.active?(labels[s.method]||labels.client):'邮箱直连'
+ const label=s.active?detail?(labels[s.method]||labels.client):'自动收信':'只读收信'
  const info=s.since?'最近检查 '+checkTime(s.since)+'。'+(s.count?'已处理 '+s.count+' 封，分为 '+s.types+' 类。':'最近 7 天没有邮件。'):
-  s.activity?'只读收信和分类，完成后自动更新列表。':allowed(s)?'通过 IMAP 自动收信，在本机分类。可使用邮箱独立密码或客户端专用密码。':'使用学校邮箱生成的客户端专用密码。'
+  s.activity?'只读收信和分类，完成后自动更新列表。':allowed(s)?'自动收取最近 7 天的邮件，按课程、讲座等分类。只读，不会改变原邮箱的已读状态。':'使用学校邮箱生成的客户端专用密码。'
  return '<div class="connection-status" role="status"><strong>'+label+'</strong>'+status(name,s.activity?'blue':s.issue?'gold':s.connected?'jade':'slate')+'</div>'+
  note(info)+
  (s.autoReceived?note('本次连接已自动收到 '+s.autoReceived+' 封，最近来信 '+checkTime(s.lastArrival)+'。'):'')+
@@ -42,7 +42,7 @@ async function imapDialog(preferred){
  if(!onDevice())return toast('请在 Windows 完整版中连接学校邮箱。')
  const s=(await api('status')).mail?.imap
  if(!s)return toast('请先更新 Windows 完整版。')
- if(s.active||s.activity||s.count)return toast('请在邮件页管理现有 IMAP 连接。')
+ if(s.active||s.activity||s.count)return toast('可在收件箱里管理现有连接。')
  if(preferred==='mailbox'&&!allowed(s))return toast('本机服务版本较旧，请启动新版后使用邮箱独立密码。')
  const selected=allowed(s)&&(preferred==='mailbox'||s.issue&&s.method==='mailbox')?'mailbox':'client'
  const method=allowed(s)?'<fieldset class="full imap-method"><legend class="visually-hidden">密码类型</legend>'+

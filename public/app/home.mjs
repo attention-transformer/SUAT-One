@@ -1,9 +1,10 @@
+import {reveal} from './motion.mjs'
 import {followsItem,newsDate} from './news-focus.mjs'
 import {readingSource} from './mp-issues.mjs'
 import {db,rt,save,updateProfile,loadWeather,mark} from './state.mjs'
 import {map,refs,flat,building,spotById,photoIds,places,guessSpot} from './data.mjs'
 import {today,shortDate,fullDate,weekday,relative,when,timeNow,eventStart,eventEnd,eventSort,eventTime,scheduleOn,offset,plus,min} from './domain.mjs'
-import {$,$$,esc,icon,asset,btn,ib,href,more,did,blank,dialog,close,toast,section,panel,note,hint,row,reference,external,refsList,mapButton,worldButton,register,render,go,eventRow,week,dayPager,status,picks,star,form,field,check} from './ui.mjs'
+import {$,$$,esc,icon,asset,btn,ib,href,more,did,blank,dialog,close,toast,section,panel,note,hint,row,reference,external,refsList,mapButton,worldButton,register,render,go,eventRow,week,chooseDay,dayPager,status,picks,star,form,field,check} from './ui.mjs'
 import {addBtn,importBtn,openEvent} from './agenda.mjs'
 export function weatherLabel(code){
  if(code===0)return ['Sun','晴']
@@ -102,14 +103,25 @@ function homeFeed(){
  picks(['校园','通知','简报','关注'],g,'homeGroup','feed-switch')+
  (arr.length?arr.map(n=>headline(n,false)).join(''):g==='关注'?blank('还没有匹配的消息','选择学院、活动类型或关键词来关注。',btn('管理关注','interests','','SlidersHorizontal'),'Bookmark'):blank('暂无'+(g==='校园'?'校园动态':g),'下一次更新后再来查看。',more('查看全部消息','inbox/news'),'Newspaper')),'feed')
 }
+const dateLabel=d=>weekday(d).replace('周','星期')+'<span class="date-spacer"></span>'+(d===today()?'':d.slice(0,4)+'年')
+export function changeHomeDate(){
+ const card=$('.agenda-card'),date=rt.date
+ if(!card)return false
+ $('.today-heading h1').textContent=shortDate(date)
+ $('.today-heading>span').innerHTML=dateLabel(date)
+ chooseDay(card,date)
+ const body=$('.day-content',card)
+ body.innerHTML=dayList(date)
+ reveal(body)
+ return true
+}
 export function home(){
  const d=rt.date
- const heading=d===today()?'今天':d===plus(today(),1)?'明天':d===plus(today(),-1)?'昨天':'日程'
- return `<div class="overview" id="home"><div class="today-heading"><h1>${shortDate(d)}</h1><span>${weekday(d).replace('周','星期')}<span class="date-spacer"></span>${d===today()?'':d.slice(0,4)+'年'}</span></div><div id="weather-chip">${weatherChip()}</div></div>
+ return `<div class="overview" id="home"><div class="today-heading"><h1>${shortDate(d)}</h1><span>${dateLabel(d)}</span></div><div id="weather-chip">${weatherChip()}</div></div>
  <div class="home-top">
   <section class="agenda-card">
    <div class="agenda-top"><div class="agenda-title">${href('我的日程','study/agenda','','bare') }${dayPager(d)}</div>${addBtn('新建','待办','btn primary small')}</div>
-   ${week(d)}${dayList(d)}
+   ${week(d)}<div class="day-content" aria-live="polite">${dayList(d)}</div>
   </section>
   <div id="scenic">${sceneCard()}</div>
  </div>

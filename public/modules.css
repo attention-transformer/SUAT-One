@@ -62,7 +62,7 @@ progress{width:100%;accent-color:var(--color-accent);height:10px}
  .preview-row{align-items:flex-start;flex-direction:column;gap:var(--space-3xs)}.preview-row span:last-child{text-align:left}
  .grade-row{gap:var(--space-inline);font-size:var(--s13)}.grade-row>span:not(.rowtext){width:54px}.grade-row>b{width:33px}.grade-row>.icon{display:none}
  .summary-line{gap:var(--space-sm)}.summary-line b{font-size:var(--s19)}.summary-line span{font-size:var(--s13)}
- .mail-layout>aside{display:contents}.mail-layout>aside>section:first-child{grid-row:1}
+ .mail-layout>aside{display:contents}.mail-layout:not(.is-empty)>aside>.mail-primary:has([data-id="pause"],[data-id="resume"]){grid-row:1}
  .mail-filters{gap:var(--space-2xs)}
  .mail-filters .pick{padding-inline:var(--space-inline);min-height:var(--space-tap)}
  .mail-layout .controls:has([name=mailType]) .searchfield{flex:1 1 100%}

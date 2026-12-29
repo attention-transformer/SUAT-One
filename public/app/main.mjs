@@ -1,3 +1,6 @@
+import {reveal} from './motion.mjs'
+import {refreshStatus} from './source-status.mjs'
+import {hasUnread} from './mail-index.mjs'
 import {anyDraft} from './drafts.mjs'
 import {db,rt,load,initSync,save,refresh} from './state.mjs'
 import {$,$$,esc,icon,btn,ib,href,did,dialog,toast,closeAll,topModal,go,render,wire,register,mount,handlers,note,blank} from './ui.mjs'
@@ -5,8 +8,8 @@ import {today,validDate,eventStart,timeNow,when} from './domain.mjs'
 import {browserTip} from './alarm-ui.mjs'
 import {launchPhone} from './mobile-shell.mjs'
 import {startDevices} from './sync-manager.mjs'
-import {home,weatherChip} from './home.mjs'
-import {study} from './agenda.mjs'
+import {home,weatherChip,changeHomeDate} from './home.mjs'
+import {study,changeStudyDate} from './agenda.mjs'
 import {pages,tabMap} from './pages.mjs'
 const menus=[['home','今天','House'],['study','学业','BookOpen'],['campus','校园','Building2'],['map','地图','Map'],['explore','探索','Compass'],['inbox','消息','Mail']]
 const labels={...Object.fromEntries(menus.map(([key,text])=>[key,text])),me:'我的'}
@@ -14,7 +17,7 @@ const titles={home:'今天',study:'学业',campus:'校园服务',map:'校园地�
 function header(){
  if(window.SUAT_NATIVE&&rt.view!=='home')return ''
  const name=db.profile.name||'我的'
- const unread=rt.localMail.length+db.importedMail.length>0&&rt.localMail.concat(db.importedMail).some(m=>!db.read.includes('mail:'+globalThis.CampusImport.identity(m)))
+ const unread=hasUnread()
  return `<div class="wrap topbar"><a href="#home" class="brand" aria-label="深理日常 首页">
  <svg width="36" height="36" viewBox="0 0 40 40" aria-hidden="true"><path d="M2 21 20 3l18 18v8L20 11 2 29Z" fill="currentColor"/><path d="M6 33 20 19l14 14h-9l-5-5-5 5Z" fill="currentColor"/></svg>
  <span>深理日常</span></a>
@@ -22,6 +25,26 @@ function header(){
  <div class="top-actions"><button class="palette" type="button" ${did('search')} aria-label="搜索日程、地点和校园信息" aria-keyshortcuts="Control+K Meta+K">${icon('Search',18)}<span>搜索校园</span><kbd>${navigator.platform.includes('Mac')?'⌘ K':'Ctrl K'}</kbd></button>
  ${ib('我的收藏','go','me/saved','Bookmark','top-save')}
  <a class="avatar" href="#me" title="${esc(name)}与设置" aria-label="我的与设置" ${rt.view==='me'?'aria-current="page"':''}>${db.profile.name?esc(Array.from(db.profile.name)[0]):icon('UserRound',20)}</a></div></div>`
+}
+let headerIdentity=''
+function updateShell(){
+ const host=$('#header')
+ const identity=JSON.stringify([db.profile.name,!!window.SUAT_NATIVE&&rt.view!=='home'])
+ if(headerIdentity!==identity){
+  headerIdentity=identity
+  host.innerHTML=header()
+  host.hidden=!host.firstElementChild
+ }
+ if(!$('#footer').firstElementChild)$('#footer').innerHTML=footer()
+ if(host.hidden)return
+ for(const link of $$('.navlink,.avatar',host)){
+  if(link.hash==='#'+rt.view){
+   if(!link.hasAttribute('aria-current'))link.setAttribute('aria-current','page')
+  }else link.removeAttribute('aria-current')
+ }
+ const inbox=$('a[href="#inbox"]',host),badge=$('.unread',inbox)
+ if(!hasUnread())badge?.remove()
+ else if(!badge)inbox.insertAdjacentHTML('beforeend','<i class="unread" aria-label="有未读邮件"></i>')
 }
 function footer(){
  return `<span>深理日常 <span lang="en">SUAT One</span></span><div>${href('数据与来源','me/sources')}${href('设置与备份','me/settings')}${btn('使用说明','help','','','link')}</div>`
@@ -56,6 +79,10 @@ function route(){
  currentHash=location.hash||'#home'
 }
 function paint(opts={}){
+ if(opts.previousDate){
+  if(rt.view==='home'&&changeHomeDate())return
+  if(rt.view==='study'&&changeStudyDate(opts.previousDate))return
+ }
  const old=document.activeElement,oldMain=$('#main')
  const field=old?.name,focus=old?.dataset?.act,key=old?.dataset?.id,fromMain=oldMain.contains(old)
  const selection=field&&typeof old.selectionStart==='number'?[old.selectionStart,old.selectionEnd]:null
@@ -65,10 +92,12 @@ function paint(opts={}){
  document.body.dataset.view=rt.view
  document.body.classList.toggle('dense',db.profile.compact)
  document.title=titles[rt.view]+' · 深理日常'
- $('#header').innerHTML=header();$('#header').hidden=!$('#header').firstElementChild;$('#footer').innerHTML=footer()
+ updateShell()
  const screen=rt.view==='home'?home:rt.view==='study'?()=>study(pages.study):pages[rt.view]
  main.innerHTML=screen()
+ refreshStatus()
  mount[rt.view]?.(opts)
+ if(opts.route&&rt.ready&&rt.view!=='map')reveal($('.subnav',main)?.nextElementSibling||main.firstElementChild)
  const nav=$('.subnav')
  if(opts.scroll){
   window.scrollTo({top:0,behavior:'instant'})
@@ -97,9 +126,12 @@ async function boot(){
  document.addEventListener('close',finishEdit,true)
  document.addEventListener('focusout',finishEdit)
  window.addEventListener('suat-data',e=>{
+   if(rt.ready&&e.detail!=='progress')refreshStatus()
+   if(e.detail==='sources')return
    if(e.detail==='weather'){const box=$('#weather-chip');if(box)box.innerHTML=weatherChip();return}
    if(e.detail==='progress'){const box=$('#progress');if(box)box.textContent=rt.feedInfo.progress+' / '+(rt.feedInfo.progressTotal||rt.feedInfo.count);return}
    if(!rt.ready)return
+   if(['mail','connect','sync'].includes(e.detail))updateShell()
    const editing=document.activeElement?.matches('input,textarea,select')||topModal()
    const initial=e.detail==='connect'||e.detail==='offline'
    if(e.detail==='shared'){if(!editing&&!['map'].includes(rt.view))paint();return}

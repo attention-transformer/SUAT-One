@@ -90,6 +90,8 @@ async function test({create}){
   await a.p.getByText(/版本 5$/).first().waitFor()
   await a.go('study/agenda');await a.expect('main',/离线记录/)
   await a.go('me/connect')
+  const advanced=a.p.locator('.service-advanced:not([open])>summary')
+  if(await advanced.count())await advanced.click()
   await a.click('editHub');await a.fill('origin',url);await a.send('setGateway');await a.noDialog()
   await a.expect('.sync-public',/只提供公开消息/)
   await a.p.locator('.sync-private summary').click()

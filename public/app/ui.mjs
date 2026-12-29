@@ -1,8 +1,9 @@
+import {releaseSheet,busyAfter} from './motion.mjs'
 import {anyDraft,hasDraft,watchDrafts} from './drafts.mjs'
 import icons from '../assets/icons.json' with {type:'json'}
 import {db,rt,save,toggle,fav,mark,retryStorage} from './state.mjs'
 import {refs,colors,spotById,building} from './data.mjs'
-import {today,weekday,weekStart,shortDate,plus,eventTime,eventEnd,eventStart,relative,scheduleOn,cst,validDate} from './domain.mjs'
+import {today,weekday,dayIndex,weekStart,shortDate,plus,eventTime,eventEnd,eventStart,relative,scheduleOn,cst,validDate} from './domain.mjs'
 export const $=(sel,root=document)=>root.querySelector(sel)
 export const $$=(sel,root=document)=>Array.from(root.querySelectorAll(sel))
 export const esc=x=>String(x??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]))
@@ -58,7 +59,24 @@ export const worldButton=(id,label='三维漫游',cls='btn')=>spotById[id]?btn(l
 export const dayButton=(d,selected,events=[],act='day',label=false)=>`<button type="button" class="day ${d===today()?'today':''} ${d===selected?'selected':''}" ${did(act,d)} aria-pressed="${d===selected}" aria-label="${d} ${weekday(d)}，${events.length} 项日程"><span>${label&&today()===d?'今天':weekday(d).slice(1)}</span><b>${Number(d.slice(8))}</b><i class="${events.length?'dot':''}"></i></button>`
 export function week(d,act='day'){
  const mon=weekStart(d)
- return `<div class="week">${Array.from({length:7},(_,i)=>plus(mon,i)).map(s=>dayButton(s,d,scheduleOn(db.events,s),act,true)).join('')}</div>`
+ return `<div class="week" style="--day-index:${dayIndex(d)}">${Array.from({length:7},(_,i)=>plus(mon,i)).map(s=>dayButton(s,d,scheduleOn(db.events,s),act,true)).join('')}</div>`
+}
+export function chooseDay(root,date){
+ const strip=$('.week',root)
+ if(!strip)return
+ const days=$$('.day',strip),picked=days.find(el=>el.dataset.id===date)
+ if(!picked)strip.outerHTML=week(date)
+ else{
+  strip.style.setProperty('--day-index',dayIndex(date))
+  for(const el of days){
+   const active=el===picked
+   if(el.classList.contains('selected')===active)continue
+   el.classList.toggle('selected',active)
+   el.setAttribute('aria-pressed',String(active))
+  }
+ }
+ const now=$('.pager [data-act=day]',root)
+ if(now)now.disabled=date===today()
 }
 export const dayPager=(d,showDate=false)=>`<div class="pager">${ib('上一周','week','-7','ChevronLeft')}${showDate?`<label class="date-pick">${esc(shortDate(d))}${icon('ChevronDown',13)}<input type="date" value="${d}" name="datepick" aria-label="选择日期"></label>`:''}${btn('今天','day',today(),'','link',d===today()?'disabled':'')}${ib('下一周','week','7','ChevronRight')}</div>`
 export function eventRow(e,showDay=false,extras=''){
@@ -78,7 +96,10 @@ export function toast(text,kind='',action){
  const container=topModal()||document.body;if(el.parentElement!==container)container.append(el)
  el.className='active '+kind
  el.innerHTML=`<span>${esc(text)}</span>${action?btn(action.text,action.act,action.id,'','link'):''}`
- toastTimer=setTimeout(()=>{el.className='';el.textContent=''},action?6500:3600)
+ toastTimer=setTimeout(()=>{
+  el.className=''
+  toastTimer=setTimeout(()=>{el.textContent=''},120)
+ },action?8000:3600)
 }
 export function showError(error,form){
  const message=error?.message||String(error)
@@ -89,17 +110,14 @@ let serial=0
 export const topModal=()=>$$('dialog[open]').at(-1)
 export const close=()=>topModal()?.close()
 export function closeAll(){for(const d of $$('dialog[open]').reverse())d.close()}
-let confirming=false
 export async function dismissDialogs(all=false){
  const sheet=topModal()
  if(!sheet)return true
- if(confirming){if(!all&&sheet.hasAttribute('data-discard'))close();return false}
+ if(sheet.hasAttribute('data-discard')){if(!all)sheet.close();return false}
  if(all?anyDraft():hasDraft(sheet)){
-  confirming=true
   const choice=ask('放弃未保存的修改？','取消可继续编辑，已保存的记录不会受影响。','放弃修改',true)
   topModal().setAttribute('data-discard','')
   const ok=await choice
-  confirming=false
   if(!ok||topModal()!==sheet)return false
  }
  if(all)closeAll()
@@ -118,9 +136,9 @@ export function dialog(title,body,cls='',hooks={}){
  el.addEventListener('cancel',e=>{e.preventDefault();if(el===topModal())dismissDialogs()})
  el.addEventListener('close',()=>{
   const notice=$('#announcer',el);if(notice)(topModal()||document.body).append(notice)
-  el.remove();hooks.done?.()
+  releaseSheet(el);hooks.done?.()
   if(!topModal())document.body.classList.remove('locked')
-  if(trigger?.isConnected)trigger.focus({preventScroll:true})
+  if(trigger?.isConnected&&(!topModal()||topModal().contains(trigger)))trigger.focus({preventScroll:true})
  })
  document.body.classList.add('locked');el.showModal();watchDrafts(el)
  const focus=$('[autofocus]',el)||$('.dialog-head button',el)
@@ -192,12 +210,25 @@ export function wire(){
   const error=$('.error',f);if(error)error.hidden=true
   const data=new FormData(f),v=Object.fromEntries(data.entries())
   const s=e.submitter;if(s)s.disabled=true
-  await invoke(fn,[v,f,data],f)
-  delete f.dataset.busy;if(s)s.disabled=false
+  const ready=busyAfter(s)
+  try{await invoke(fn,[v,f,data],f)}
+  finally{ready();delete f.dataset.busy;if(s)s.disabled=false}
+ })
+ const composing=new WeakSet(),completed=new WeakMap()
+ document.addEventListener('compositionstart',e=>composing.add(e.target))
+ const update=(el,fn,e)=>{if(typeof fn==='function')invoke(fn,[el.value,el,e],el.form)}
+ document.addEventListener('compositionend',e=>{
+  const el=e.target
+  composing.delete(el)
+  completed.set(el,el.value)
+  update(el,inputs[el.name],e)
+  setTimeout(()=>completed.delete(el),0)
  })
  for(const [name,set] of [['change',changes],['input',inputs]])document.addEventListener(name,e=>{
-   const el=e.target,fn=set[el.getAttribute('name')]
-   if(typeof fn==='function')invoke(fn,[el.value,el,e],el.form)
+  const el=e.target
+  if(name==='input'&&(e.isComposing||composing.has(el)||completed.has(el)&&completed.get(el)===el.value))return
+  completed.delete(el)
+  update(el,set[el.name],e)
  })
  window.addEventListener('suat-storage',e=>{
   if(e.detail.error||e.detail.recovered)storageAlert()
@@ -216,8 +247,8 @@ register({
   if(overwrite&&!await ask('要保存当前页面的版本吗？','保存会替换其他标签页写入的同类记录。若希望保留另一版本，请取消，先导出本页备份，再刷新。','替换并保存',true))return
   if(await retryStorage(overwrite))toast('已保存到本机')
  },
- day:d=>{if(!validDate(d))return;rt.date=d;render()},
- week:n=>{rt.date=plus(rt.date,Number(n));render()},
+ day:d=>{if(!validDate(d)||rt.date===d)return;const previousDate=rt.date;rt.date=d;render({previousDate})},
+ week:n=>handlers.day(plus(rt.date,Number(n))),
  star:async(key,b)=>{
    const i=key.indexOf(':'),{yes,written}=toggle(key.slice(0,i),key.slice(i+1))
    for(const el of $$('[data-act="star"]').filter(e=>e.dataset.id===key)){

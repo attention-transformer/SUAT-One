@@ -1,6 +1,7 @@
 import QRCode from 'qrcode'
 import {db,rt,onDevice} from './state.mjs'
 import {when} from './domain.mjs'
+import {linkAvailable} from './device-link.mjs'
 import {pairingCode,parsePairing} from './sync-core.mjs'
 import {cloud,remote,gateway,publicRefresh,disconnectPublic,connectNew,previewJoin,commitJoin,syncNow,pauseSync,detach} from './sync-manager.mjs'
 import {imageCode} from './qr-read.mjs'
@@ -11,17 +12,29 @@ const actions=items=>`<div class="mini-actions">${items.join('')}</div>`
 const busy=()=>cloud.busy?'disabled':''
 const lock='同步码可以读取和修改这份记录，只在自己的设备使用。请勿发送给他人。'
 export const syncText=()=>!db.syncLink?'连接手机与电脑':cloud.problem?'有冲突待核对':db.syncLink.paused?'已暂停':cloud.busy?'合并中':cloud.error?'待重试':cloud.off?'等待联网':'已连接'
+function oneTransfer(){
+ const available=linkAvailable(),preferDevice=available&&rt.online
+ const direct=available?actions([btn('从这里发送','deviceStart','send','ArrowUpRight',preferDevice?'btn primary':'btn'),btn('在这里接收','deviceStart','receive','Download')]):''
+ const file=actions([btn('生成加密文件','deviceStart','file','FileDown',preferDevice?'link':'btn primary'),btn('导入文件','restore','','FileUp',preferDevice?'link':'btn')])
+ return panel(section('只传一次',btn('传输说明','devices','','','link')),
+  note(preferDevice?'换手机或电脑时，两台设备接入同一 Wi-Fi，核对配对码即可直传。无需邀请码。':'可以使用加密文件换机。在另一台设备上打开文件并核对内容。')+
+  (preferDevice?direct+file:file+direct)+note('可单独合并课表、考试和成绩。邮箱和登录状态不随直传迁移。','fine'),'one-transfer')
+}
 function privatePane(){
  const link=db.syncLink,problem=cloud.problem
- const title=section('设备同步',link?status(syncText(),problem||cloud.error?'gold':link.paused?'slate':'jade'):'')
- const start=actions([btn('建立同步空间','createSpace','','Lock','btn primary'),btn('已有同步码','pairSpace','','ScanQrCode')])
+ const title=section('持续同步',link?status(syncText(),problem||cloud.error?'gold':link.paused?'slate':'jade'):'')
+ const start=actions([btn('建立同步空间','createSpace','','Lock','btn'),btn('已有同步码','pairSpace','','ScanQrCode')])
  const related=link?`<div class="sync-last"><strong>${esc(new URL(link.info.origin).host)}</strong>${note(amount(link.base))}${note('最近同步 '+when(cloud.last||link.at)+'　版本 '+link.revision,'fine')}</div>`:''
  const main=link?actions([problem?btn('核对 '+problem.conflicts.length+' 处冲突','fixSpace','','RefreshCw','btn primary',busy()):link.paused?'':btn('立即同步','syncSpace','','RefreshCw','btn primary',busy()),btn(link.paused?'恢复同步':'暂停','toggleSpace','','','btn',busy()),btn('连接另一台设备','shareSpace','','QrCode','link',busy())]):start
- return title+related+(link?note('应用打开时，改动后自动同步，联网后会再次核对。页面关闭或设备休眠时会暂停。'):note('让课表、考试、预约、成绩、收藏和新生清单在自己的设备间保持一致。首次建立需要服务邀请码。'))+
+ return title+related+(link?note('应用打开时，改动后自动同步，联网后会再次核对。页面关闭或设备休眠时会暂停。'):note('在自己的设备间持续更新课表、考试、预约、成绩、收藏和新生清单。首次建立需要服务邀请码。'))+
  (problem?hint('两边改动了同一条记录，已暂停合并。请逐条选择保留的版本。','TriangleAlert','warn'):'')+
  (cloud.error?hint(cloud.error,'Info','warn'):'')+main+
- (link?`<details class="sync-details"><summary>断开或删除</summary>${note('断开仅移除此设备保存的同步码。删除空间会移除服务器上的副本，保留各设备本机内容。')}${actions([btn('断开本机','leaveSpace','','','btn',busy()),btn('删除远端副本','deleteSpace','','','text-danger',busy())])}</details>`:'')+
- row('设备间传输','没有服务也可以在同一网络直传或使用加密文件','devices','','Smartphone')
+ (link?`<details class="sync-details"><summary>断开或删除</summary>${note('断开仅移除此设备保存的同步码。删除空间会移除服务器上的副本，保留各设备本机内容。')}${actions([btn('断开本机','leaveSpace','','','btn',busy()),btn('删除远端副本','deleteSpace','','','text-danger',busy())])}</details>`:'')
+}
+function publicSettings(){
+ const content=publicPane()
+ if(gateway()||remote.error||remote.busy||window.SUAT_NATIVE)return content
+ return '<details class="service-advanced"><summary>高级设置 · 公开校园服务</summary>'+content+'</details>'
 }
 function publicPane(){
  const url=gateway(),ready=!!url&&remote.origin===url&&!!remote.info
@@ -38,15 +51,16 @@ function linkedAccounts(){
  return section('账号与授权')+
  row('教务系统',edu?'有 '+edu+' 组数据可核对':rt.school?.visible?'在学校原站完成登录':'课表、考试、成绩与全校开课查询','education','','CalendarDays')+
  row('校园公众号',count?'上次成功读取 '+count+' 个账号':'逐一核对 11 个账号和最近收录','matrix','','MessageCircle')+
- row('学校邮箱',db.profile.waitingApproval?'企业微信待审批':rt.mail?.readable?'已验证连接':'企业微信与其他邮件来源','go','inbox/mail','Mail')+
+ row('学校邮箱',rt.mail.imap?.active?rt.mail.imap.paused?'已暂停自动收信':'已开启自动收信':rt.mail?.readable?'已验证连接':db.profile.waitingApproval?'企业微信待审批':rt.backend?'自动收信、分类或导入邮件':'导入文件副本与本机分类','go','inbox/mail','Mail')+
  row('排课资料',db.roomsInfo?.last?'覆盖至 '+db.roomsInfo.last:'查看教学地点或导入开课表','go','study/rooms','School')
 }
 export function devicesPage(){
- return `<div class="double device-center"><div class="stack">${panel('',privatePane(),'sync-private')}${panel('',publicPane(),'sync-public')}</div><aside class="stack">${panel('',linkedAccounts(),'sync-accounts')}${panel(section('保存在本机'),note('同步前在本机加密。同步范围包含日程备注，排除邮箱正文、登录凭据、排课快照、消费记录和照片。服务仍可见同步时间和数据大小。')+actions([btn('导出备份','backup','','Download','btn small'),btn('存储与隐私','storage','','','link')]))}</aside></div>`
+ const sync=panel('',privatePane(),'sync-private'),once=oneTransfer()
+ return `<div class="double device-center"><div class="stack">${db.syncLink?sync+once:once+sync}${panel('',publicSettings(),'sync-public')}</div><aside class="stack">${panel('',linkedAccounts(),'sync-accounts')}${panel(section('保存在本机'),note('同步前在本机加密。同步范围包含日程备注，排除邮箱正文、登录凭据、排课快照、消费记录和照片。服务仍可见同步时间和数据大小。')+actions([btn('导出备份','backup','','Download','btn small'),btn('存储与隐私','storage','','','link')]))}</aside></div>`
 }
 function update(){
  if(rt.view!=='me'||rt.tab!=='connect'||topModal())return
- for(const [name,content] of [['private',privatePane],['public',publicPane],['accounts',linkedAccounts]]){
+ for(const [name,content] of [['private',privatePane],['public',publicSettings],['accounts',linkedAccounts]]){
   const el=$('.sync-'+name)
   if(!el)continue
   const wasOpen=$('details',el)?.open,act=el.contains(document.activeElement)&&document.activeElement?.dataset.act

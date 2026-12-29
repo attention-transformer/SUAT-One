@@ -147,3 +147,86 @@ form[data-form=chooseHours]+*,.phone-updates .dialog-body>p+p,.phone-updates .mi
 .phone-updates [data-phone-step]{color:var(--color-accent);font-variant-numeric:tabular-nums}
 .phone-updates .mini-actions .link{min-height:42px;padding-inline:var(--space-inline)}
 .phone-updates .mini-actions{gap:var(--space-xs)}
+
+/* Keep hit areas, reading position and input focus stable during changes. */
+.stack-slot:empty{display:none}
+.source-alert,.readings .spread{display:flex;align-items:center;justify-content:space-between;gap:var(--space-sm);font-size:var(--s14)}
+.source-alert{background:var(--color-paper-2);border-radius:var(--radius-input);padding:var(--space-xs) var(--space-md);margin-bottom:var(--space-md)}
+.source-alert .link{flex-shrink:0}
+.readings, .merge-field{margin-top:var(--space-sm)}
+.readings .spread{padding-block:var(--space-xs);font-variant-numeric:tabular-nums}
+.readings .spread>span:last-child{color:var(--color-muted);text-align:end}
+.merge-field{display:grid;grid-template-columns:1fr 1fr;gap:var(--space-xs);min-width:0;border:0;padding:0}
+.merge-field legend{font-weight:650;margin-block:var(--space-sm) var(--space-xs)}
+.merge-field label{display:flex;align-items:flex-start;gap:var(--space-xs);padding:var(--space-sm);min-width:0;border-radius:var(--radius-input);border:1px solid var(--color-rule);font-size:var(--s14);cursor:pointer}
+.merge-field label:has(input:checked){background:var(--color-paper-2);border-color:var(--color-accent)}
+.merge-field label strong{display:block;margin-top:var(--space-2xs);overflow-wrap:anywhere}
+.merge-field input{margin-top:var(--space-2xs);flex:none}
+.week-window{position:relative;overflow:clip;overflow-clip-margin:4px}
+.week-neighbor{position:absolute;inset:0 0 auto;pointer-events:none}
+.week-day:has(.eventrow){border-top:1px solid var(--thin)}
+.week,.today-heading,.day,.month-day,.time,.clock-value,.result-count,time{font-variant-numeric:tabular-nums}
+@media(max-width:760px),(pointer:coarse){
+ body :is(main,dialog) :is(select,textarea,input:not([type=checkbox],[type=radio],[type=range],[type=hidden])){font-size:16px!important}
+}
+@media(max-width:420px){.merge-field{grid-template-columns:minmax(0,1fr)}}
+@media(min-width:941px){.week-window{display:none}}
+
+/* Selection moves inside the same week. All seven dates stay put. */
+.week{position:relative;--day-gap:var(--space-inline);column-gap:var(--day-gap)}
+@media(max-width:760px){.week{--day-gap:var(--space-2xs)}}
+.week[style]::before{
+ content:"";position:absolute;inset:0;grid-area:1/1/2/2;border-radius:13px;
+ background:var(--color-accent);box-shadow:var(--key-highlight);pointer-events:none;
+ transform:translateX(calc(var(--day-index) * (100% + var(--day-gap))))
+}
+.week[style]>.day.selected{background:transparent;box-shadow:none}
+@media(max-width:760px){.week[style]::before{border-radius:11px}}
+#announcer:not(.active){opacity:0;transform:translate(-50%,4px)}
+button[aria-busy=true]{cursor:progress}
+button[aria-busy=true]>.icon{opacity:.65}
+button[aria-busy=true]::before{
+ content:"";display:inline-block;flex:none;width:1em;height:1em;margin-inline-end:var(--space-2xs);
+ border:2px solid currentColor;border-right-color:transparent;border-radius:50%
+}
+button[aria-busy=true]:has(>.icon)::before{margin:0}
+button[aria-busy=true]>.icon{display:none}
+@media(prefers-reduced-motion:no-preference){
+ .week[style]::before{transition:transform var(--dur-slide) var(--ease-out)}
+ :is(.day,.month-day,.week-title,.week-cell,.pick,.btn,.ib,.tab,.navlink,.shortcut,.palette,.link,.weather,.marked){
+  transition:background-color var(--dur-micro) var(--ease-out),color var(--dur-fade) var(--ease-out),opacity var(--dur-fade) var(--ease-out)
+ }
+ .week .day{transition:color var(--dur-micro) var(--ease-out)}
+ .day b,.rowtext strong,.pick,.navlink>.icon{transition:color var(--dur-fade) var(--ease-out)}
+ .ib>.icon,.btn>.icon,.shortcut>.icon,.navlink>.icon{
+  transition:transform var(--dur-micro) var(--ease-out),fill var(--dur-fade) var(--ease-out),stroke-width var(--dur-fade) var(--ease-out)
+ }
+ :is(.ib,.btn,.shortcut,.navlink):active:not(:disabled)>.icon{transform:scale(.92);transition-duration:40ms}
+ .navlink[aria-current]::after,.tab[aria-current]::after{animation:select-line var(--dur-slide) var(--ease-out)}
+ .navlink[aria-current]>.icon{transform:translateY(-1px)}
+ .error:not([hidden]),.source-alert,.unread{animation:show-state var(--dur-micro) var(--ease-out)}
+ dialog[open]{animation:arrive var(--dur-sheet) var(--ease-out) both}
+ @supports (transition-behavior:allow-discrete){
+  dialog,dialog::backdrop{
+   opacity:0;
+   transition:opacity var(--dur-leave) var(--ease-in),transform var(--dur-leave) var(--ease-in),
+    display var(--dur-leave) allow-discrete,overlay var(--dur-leave) allow-discrete
+  }
+  dialog:not([open]){transform:translateY(5px);pointer-events:none}
+  dialog:not([open])::backdrop{pointer-events:none}
+  dialog[open],dialog[open]::backdrop{animation:none;opacity:1;transition-duration:var(--dur-sheet);transition-timing-function:var(--ease-out)}
+  dialog[open]{transform:none}
+  @starting-style{
+   dialog[open]{opacity:0;transform:translateY(8px)}
+   dialog[open]::backdrop{opacity:0}
+  }
+ }
+ button[aria-busy=true]::before{animation:verify .7s linear infinite}
+}
+:where(button,a):active:not(:disabled){opacity:.78}
+@keyframes select-line{from{transform:scaleX(.72);opacity:.5}}
+@keyframes show-state{from{opacity:.4}}
+@keyframes verify{to{transform:rotate(1turn)}}
+@media(prefers-reduced-motion:reduce){
+ *,*::before,*::after,dialog::backdrop{animation:none!important;transition:none!important;scroll-behavior:auto!important}
+}

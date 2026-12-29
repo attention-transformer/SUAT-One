@@ -6,43 +6,15 @@ import {$,$$,esc,icon,btn,ib,href,more,did,blank,dialog,close,topModal,toast,ask
 import {openEvent} from './agenda.mjs'
 import {directoryText,stopFolder} from './mail-folder.mjs'
 import {imapPanel} from './imap.mjs'
-const keyOf=m=>globalThis.CampusImport.identity(m)
-const senderRule=(c,key)=>c.senderKey==='unknown'?'sender/'+key:c.senderKey
-function classify(m){
- const known=m.imapClass
- const automatic=known&&rt.localMail.includes(m)?known:globalThis.CampusClassify.classify(m)
- const group=db.mailRules[senderRule(automatic,keyOf(m))]
- return group?globalThis.CampusClassify.classify(m,{[automatic.senderKey]:group}):automatic
-}
-import {analyzeNotice as describe,wallTime} from './notice.mjs'
-const empty=()=>[]
-let cache=new WeakMap(),rules
-export function mailInfo(m){
- if(rules!==db.mailRules){cache=new WeakMap();rules=db.mailRules}
- if(!cache.has(m)){
-   const c=classify(m),analysis=describe(m)
-   const key=keyOf(m)
-   const type=db.mailRules['type/'+key]||c.type,subject=db.mailRules['subject/'+key]
-   const disciplines=type!=='讲座'?[]:globalThis.CampusClassify.subjects.includes(subject)?[subject]:c.disciplines.length?c.disciplines:['待确认']
-   const pending=[]
-   if(c.senderGroup==='其他与待确认')pending.push('发件人分组')
-   if(disciplines.includes('待确认'))pending.push('讲座领域')
-   cache.set(m,{...c,analysis,key,type,disciplines,needsReview:!!pending.length,pending})
- }
- return cache.get(m)
-}
-export function messages(){
- const list=[...rt.localMail,...db.importedMail]
- return [...new Map(list.map(m=>[keyOf(m),m])).values()].sort((a,b)=>(Date.parse(b.date)||0)-(Date.parse(a.date)||0))
-}
-export const specificMail=key=>messages().find(m=>keyOf(m)===key)
+import {analysisOf,keyOf,mailbox,mailInfo,messages,senderRule,specificMail,selectMail} from './mail-index.mjs'
+import {wallTime} from './notice.mjs'
 function reason(m){
  const marked={cancelled:'已取消',canceled:'已取消',full:'名额已满',closed:'报名已结束',rescheduled:'时间有变',changed:'有变更',open:'报名中',postponed:'延期'}
  return marked[m.status]||''
 }
 export function extracted(type='deadline'){
  return messages().map(m=>{
-   const info=mailInfo(m),moment=info.analysis[type]
+   const info=mailInfo(m),moment=analysisOf(m)[type]
    const local=wallTime(moment);if(!local)return null
    return {date:local.date,time:local.start,source:m,info,kind:type}
  }).filter(Boolean).sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time))
@@ -106,7 +78,7 @@ function authPanel(detail=false){
  ${note('本机定时拉取有延迟。断开只移除本应用在电脑上的配置，仍需在企业微信中管理已授予的机器人权限。','fine')}${refsList(['email','wecom'])}`:'')
 }
 function mailRow(m){
- const {key,type,analysis,senderGroup,topics,disciplines,pending}=mailInfo(m),seen=db.read.includes('mail:'+key),deadline=analysis.deadline?.iso
+ const {key,type,senderGroup,topics,disciplines,pending,state}=mailInfo(m),seen=state&1,analysis=analysisOf(m),deadline=analysis.deadline?.iso
  const summary=[...new Set([senderGroup==='其他与待确认'?'':senderGroup,type,...topics,disciplines[0]==='待确认'?'':disciplines[0]].filter(Boolean))].slice(0,4).join(' · ')+
   (pending.length?' · '+pending.join('和')+'待确认':'')
  return `<div class="item-flex story-row ${seen?'seen':''}"><button type="button" class="news-main" ${did('letter',key)}><span class="rowtext">
@@ -116,7 +88,7 @@ function mailRow(m){
 function mailDetail(key){
  const m=specificMail(key)
  if(!m)return toast('这封邮件已不在当前本机缓存。')
- const {type,analysis:a,senderGroup,disciplines,topics}=mailInfo(m),flag=reason(a)
+ const {type,senderGroup,disciplines,topics}=mailInfo(m),a=analysisOf(m),flag=reason(a)
  mark('mail:'+key)
  const extracts=[['deadline','截止时间'],['event','活动时间'],['registrationStart','开放报名']].filter(([field])=>a[field])
  const links=(m.links||[]).filter(l=>l.url)
@@ -133,42 +105,89 @@ function mailDetail(key){
  const d=dialog('邮件详情',body,'wide',{done:()=>{if(rt.view==='inbox')render()}})
  d.mailKey=key
 }
-export function mailInbox(){
- const all=messages(),q=rt.mailQuery||'',filter=rt.mailFilter
- const review=all.filter(m=>mailInfo(m).needsReview&&!db.archive.includes(mailInfo(m).key)).length
- const filters=['全部','未读',...(review||filter==='待确认'?[['待确认','待确认 '+review]]:[]),'有截止时间','有活动','收藏','已归档']
- const types=[...new Set(all.map(m=>mailInfo(m).type))]
- const topics=globalThis.CampusClassify.topics.filter(t=>all.some(m=>mailInfo(m).topics.includes(t)))
- const choices=[['全部','所有类型'],...types,...topics.filter(t=>!types.includes(t)).map(t=>['topic/'+t,'主题 · '+t])]
- if(!choices.some(v=>(Array.isArray(v)?v[0]:v)===rt.mailType))rt.mailType='全部'
- const rows=all.filter(m=>{
-  const i=mailInfo(m),key=i.key
-  if(db.archive.includes(key)!==(filter==='已归档'))return false
-   if(filter==='待确认'&&!i.needsReview)return false
-  if(rt.mailType!=='全部'&&(rt.mailType.startsWith('topic/')?!i.topics.includes(rt.mailType.slice(6)):i.type!==rt.mailType))return false
-  if(filter==='未读'&&db.read.includes('mail:'+key)||filter==='有截止时间'&&!i.analysis.deadline||filter==='有活动'&&!i.analysis.event||filter==='收藏'&&!fav('mail',key))return false
-  return !q||matches(q,m.subject,m.senderName,m.senderEmail,m.body,i.type,i.senderGroup,i.disciplines,i.topics)
- })
- const total=all.filter(m=>!db.read.includes('mail:'+keyOf(m))&&!db.archive.includes(keyOf(m))).length
+function emptyInbox(){
  const imap=rt.backend&&rt.mail?.imap
- const emptyMail=imap?.activity?blank('正在接收邮件','首次连接会读取最近的邮件并在本机分类。','','Mail'):
-  imap?.connected?blank('收件箱已连接','最近 7 天还没有邮件。收到新邮件后会显示在这里。','','Mail'):
-  imap?.paused&&imap?.active?blank('已暂停收信','恢复后会自动检查收件箱。','','Mail'):
-  blank('还没有接入个人邮件',imap?'连接学校邮箱即可自动收信和分类，也可以导入邮件文件。':'可通过企业微信授权收取，或从电脑导入邮件文件。',
-   (imap&&!imap.active?btn('连接学校邮箱','imapDialog','','Mail','btn primary'):'')+btn('导入邮件','mailImport','','FileUp')+reference('email','btn','学校邮箱'),'Mail')
+ if(imap?.activity)return blank('正在接收邮件','收信后会自动分类。','','Mail')
+ if(imap?.paused&&imap.active)return blank('已暂停收信','继续收信后会更新列表。','','Mail')
+ return blank('暂无邮件','已收到的邮件将在这里显示。','','Mail')
+}
+const nextLetters=()=>btn('再显示 25 封','nextMail','','ChevronDown','link')
+function mailResults(box,host){
+ const filter=rt.mailFilter,{count,rows}=selectMail(box,filter,rt.mailType,rt.mailQuery,rt.newsLimit)
+ if(!count){
+  if(!box.all.length)return emptyInbox()
+  if(filter==='待确认'&&!box.review)return blank('没有待确认的分类','发件人分组和讲座领域已核对。',btn('查看全部','queryMail'),'Check')
+  return blank('没有匹配的邮件','试试其他关键词或清空筛选。',btn('清空筛选','queryMail'),'Search')
+ }
+ const text='匹配 '+count+' 封'+(filter==='待确认'?'。打开邮件，点「纠正分类」即可调整。':'')
+ const hasMore=count>rt.newsLimit
+ const caption=host&&$('.result-count',host)
+ if(!caption||host.box!==box)return note(text,'fine result-count')+rows.map(mailRow).join('')+(hasMore?nextLetters():'')
+ // Stable order means existing rows can stay where they are. Do not detach
+ // the focused field, and do not keep detached nodes in a background cache.
+ if(caption.textContent!==text)caption.textContent=text
+ const old=new Map($$('[data-act=letter]',host).map(b=>[b.dataset.id,b.parentElement]))
+ let last=caption
+ for(const m of rows){
+  const key=keyOf(m),node=old.get(key)
+  if(node){
+   if(last.nextElementSibling!==node)last.after(node)
+   old.delete(key)
+  }else last.insertAdjacentHTML('afterend',mailRow(m))
+  last=last.nextElementSibling
+ }
+ for(const node of old.values())node.remove()
+ const more=$('[data-act=nextMail]',host)
+ if(more&&!hasMore)more.remove()
+ else if(!more&&hasMore)host.insertAdjacentHTML('beforeend',nextLetters())
+}
+function updateMailResults(){
+ const host=$('#mail-results')
+ if(!host)return
+ const box=mailbox(),html=mailResults(box,host)
+ if(html!==undefined)host.innerHTML=html
+ host.box=box
+}
+function mailOptions(){
+ const wecom=rt.mail.auth||rt.mail.activity||rt.mail.readable||db.profile.waitingApproval||rt.mail.lastIssue
+ const choices=section('其他方式')+
+  row('导入邮件文件','从 EML、MBOX 或 JSON 读取副本','mailImport','','FileUp')+
+  (rt.backend?row('企业微信与连接诊断',wecom?headerText(rt.mail):'使用学校允许的机器人收信','connection','','Settings2'):'')+
+  (db.importedMail.length?btn('清空导入的副本','clearImported','','Trash2','text-danger'):'')
+ return panel(choices,'','mail-options')+
+  (wecom&&rt.backend&&rt.mail.imap?panel(section('企业微信'),'<div id="mail-status">'+authPanel()+'</div>'):'')+
+  (typeof window.showDirectoryPicker==='function'?panel(section('文件夹同步'),'<div id="directory-status">'+directoryText()+'</div>'):'')
+}
+function mailboxPanel(){
+ if(rt.backend&&rt.mail?.imap)return panel(section('学校邮箱'),'<div id="imap-status">'+imapPanel()+'</div>','mail-primary')
+ if(rt.backend)return panel(section('企业微信邮箱'),'<div id="mail-status">'+authPanel()+'</div>')
+ const local=onDevice()
+ return panel(section(local?'本机收信':'本机邮件'),
+  note(local?rt.apiChecked?'本机服务未连接。启动 Windows 完整版后可以自动收信。':'正在连接本机服务…':
+   '在这里可导入邮件副本、分类、搜索和提取日程。自动收取学校邮箱来信请用 Windows 完整版。')+
+  '<div class="mini-actions">'+(local?btn('重新连接','connectLocal','','RefreshCw'):'')+
+  reference('email',local?'btn':'btn primary','打开学校邮箱')+'</div>')
+}
+export function mailInbox(){
+ const box=mailbox(),{all,review,choices,total}=box,q=rt.mailQuery||'',filter=rt.mailFilter
+ if(!all.length)return '<div class="double mail-layout is-empty"><div class="stack">'+mailboxPanel()+
+  (rt.mail.imap?.active||rt.mail.readable?panel('',emptyInbox()):'')+'</div><aside class="stack">'+mailOptions()+'</aside></div>'
+ const filters=['全部','未读',...(review||filter==='待确认'?[['待确认','待确认 '+review]]:[]),'有截止时间','有活动','收藏','已归档']
+ if(!choices.some(v=>(Array.isArray(v)?v[0]:v)===rt.mailType))rt.mailType='全部'
  const panelContent=panel(section('收件箱',total?status(total+' 封未读','jade'):''),
- `<div class="controls">${search('mailQuery','搜索发件人、主题或正文',q)}${select('mailType',choices,rt.mailType,'aria-label="邮件类型" class="compact-select"')}</div>`+picks(filters,filter,'filterMail','picks mail-filters')+
- (rows.length?note('匹配 '+rows.length+' 封'+(filter==='待确认'?'。打开邮件，点「纠正分类」即可调整。':''),'fine result-count')+rows.slice(0,rt.newsLimit).map(mailRow).join('')+(rows.length>rt.newsLimit?btn('再显示 25 封','nextMail','','ChevronDown','link'):''):filter==='待确认'&&!review&&all.length?blank('没有待确认的分类','发件人分组和讲座领域已核对。',btn('查看全部','queryMail'),'Check'):all.length?blank('没有匹配的邮件','试试其他关键词或清空筛选。',btn('清空筛选','queryMail'),'Search'):emptyMail))
- const sidebar=`<aside class="stack">${rt.backend&&rt.mail?.imap?panel(section('IMAP 收件箱'),'<div id="imap-status">'+imapPanel()+'</div>'):''}${panel(section('企业微信机器人'),'<div id="mail-status">'+authPanel()+'</div>')+panel(section('邮件文件'),note('EML、MBOX 和 JSON 都在本机解析。邮件里的日期与地点可以加入个人日程。')+`<div class="mini-actions">${btn('导入邮件','mailImport','','FileUp')}${db.importedMail.length?btn('清空导入','clearImported','','Trash2','text-danger'):''}</div>`)}
- ${panel(section('文件夹同步'),'<div id="directory-status">'+directoryText()+'</div>')}
- ${all.length?panel(section('处理邮件'),row('提取截止事项','按截止时间排列','go','inbox/todos','CalendarClock')+row('手动调整分类','当前有 '+Object.keys(db.mailRules).length+' 条自定义规则','rules','','ListFilter')):''}</aside>`
- return `<div class="double mail-layout"><div class="stack">${panelContent}</div>${sidebar}</div>`
+  '<div class="controls">'+search('mailQuery','搜索发件人、主题或正文',q)+select('mailType',choices,rt.mailType,'aria-label="邮件类型" class="compact-select"')+'</div>'+
+  picks(filters,filter,'filterMail','picks mail-filters')+
+  '<div id="mail-results">'+mailResults(box)+'</div>')
+ const handling=panel(section('处理邮件'),
+  row('提取截止事项','按截止时间排列','go','inbox/todos','CalendarClock')+
+  row('手动调整分类','当前有 '+Object.keys(db.mailRules).length+' 条自定义规则','rules','','ListFilter'))
+ return '<div class="double mail-layout"><div class="stack">'+panelContent+'</div><aside class="stack">'+mailboxPanel()+handling+mailOptions()+'</aside></div>'
 }
 export function mailTasks(){
  const showPast=!!rt.showPast
  function data(k){
-   const all=extracted(k).filter(r=>!db.archive.includes(r.info.key)),shown=all.filter(r=>showPast||r.date>=today())
-   return shown.length?shown.slice(0,180).map(({source:m,date,time,info:i})=>row(m.subject||'无主题',fullDate(date)+'　'+time+'　'+(reason(i.analysis)||i.analysis.location||''),'letter',i.key,'Mail')).join(''):blank('暂时没有'+(k==='deadline'?'待核的截止时间':'待核的活动时间'),'接入邮箱或导入文件后，可以从通知文字提取时间。',href('打开收件箱','inbox/mail','Mail','btn'),'CalendarClock')
+   const all=extracted(k).filter(r=>r.info.state<2),shown=all.filter(r=>showPast||r.date>=today())
+   return shown.length?shown.slice(0,180).map(({source:m,date,time,info:i})=>row(m.subject||'无主题',fullDate(date)+'　'+time+'　'+(reason(analysisOf(m))||analysisOf(m).location||''),'letter',i.key,'Mail')).join(''):blank('暂时没有'+(k==='deadline'?'待核的截止时间':'待核的活动时间'),'接入邮箱或导入文件后，可以从通知文字提取时间。',href('打开收件箱','inbox/mail','Mail','btn'),'CalendarClock')
  }
  return `<div class="spread controls">${note('根据本机邮件文字提取。点击原邮件核对后，再加入个人日程。')}${check('pastMail','包含往期',showPast)}</div><div class="double">${panel(section('截止时间'),data('deadline'))}${panel(section('活动时间'),data('event'))}</div>`
 }
@@ -178,13 +197,13 @@ function changed(){
  const connected=$('#imap-status')
  if(connected)connected.innerHTML=imapPanel()
  const inDialog=$('#dialog-imap')
- if(inDialog)inDialog.innerHTML=imapPanel()
+ if(inDialog)inDialog.innerHTML=imapPanel(true)
  const detail=$('#mail-connect-body')
  if(detail){const current=$(':focus',detail)?.dataset?.id;detail.innerHTML=authPanel(true);if(current)$$('[data-act]',detail).find(e=>e.dataset.id===current)?.focus({preventScroll:true})}
 }
 function connection(){
- if(!$('#mail-connect-body')){
-  const imap=rt.backend&&rt.mail?.imap?'<div id="dialog-imap">'+imapPanel()+'</div>'+section('企业微信机器人'):''
+ if(!$('dialog[open] #mail-connect-body')){
+  const imap=rt.backend&&rt.mail?.imap?'<div id="dialog-imap">'+imapPanel(true)+'</div>'+section('企业微信机器人'):''
   dialog('邮箱连接与诊断',imap+'<div id="mail-connect-body">'+authPanel(true)+'</div>','connection')
  }
  if(rt.backend&&!rt.mail?.imap?.active&&!rt.mail?.checkedAt&&!rt.mail?.activity)send('check').catch(e=>toast(e.message))
@@ -223,14 +242,14 @@ register({
   await send(cmd)
  },
  filterMail:key=>{rt.mailFilter=key;rt.newsLimit=25;render()},
- nextMail:()=>{rt.newsLimit+=25;render()},
+ nextMail:()=>{rt.newsLimit+=25;updateMailResults()},
  queryMail:q=>{rt.mailFilter='全部';rt.mailType='全部';rt.mailQuery=q;rt.newsLimit=25;if(rt.view!=='inbox'||rt.tab!=='mail')go('inbox/mail');else render()},
  letter:mailDetail,
  mailDate:(k,b)=>{
    const m=specificMail(b.closest('dialog').mailKey)
    if(!m)return toast('邮件列表已有更新，请重新打开邮件。')
-   const i=mailInfo(m),date=i.analysis[k],where=i.analysis.location||'',moment=wallTime(date)
-   openEvent({title:m.subject||'邮件事项',kind:k==='event'?(i.type==='讲座'?'讲座':'活动'):'待办',date:moment?.date||today(),start:moment?.start||'',end:k==='event'?moment?.end||'':'',location:k==='event'?where:'',note:date?.evidence||'',source:'个人邮件'})
+   const a=analysisOf(m),date=a[k],where=a.location||'',moment=wallTime(date)
+   openEvent({title:m.subject||'邮件事项',kind:k==='event'?(mailInfo(m).type==='讲座'?'讲座':'活动'):'待办',date:moment?.date||today(),start:moment?.start||'',end:k==='event'?moment?.end||'':'',location:k==='event'?where:'',note:date?.evidence||'',source:'个人邮件'})
  },
  archiveMail:key=>{changeSet('archive',key);close();render()},
  unreadMail:key=>{db.read=db.read.filter(s=>s!=='mail:'+key);save('read');close();render()},
@@ -295,4 +314,4 @@ register({
    `<div class="preview-lines">${items.slice(0,30).map(m=>`<div class="preview-row"><strong>${esc(m.subject||'无主题')}</strong><span>${esc(m.senderName||m.senderEmail||'')}　${esc(when(m.date))}</span></div>`).join('')}</div><div class="formend">${btn('取消','close')}${btn('保存到本机','confirmLetters','','Check','btn primary')}</div>`)
   d.guard=guard;d.rows=items;f.closest('dialog').close()
  }
-},{mailQuery:v=>{rt.mailQuery=v;rt.newsLimit=25;render()}},{mailType:v=>{rt.mailType=v;render()},pastMail:(v,el)=>{rt.showPast=el.checked;render()}})
+},{mailQuery:v=>{rt.mailQuery=v;rt.newsLimit=25;updateMailResults()}},{mailType:v=>{rt.mailType=v;rt.newsLimit=25;updateMailResults()},pastMail:(v,el)=>{rt.showPast=el.checked;render()}})

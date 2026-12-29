@@ -53,6 +53,7 @@ function settingsPage(){
   row('校园邮箱',mailState(),'go','inbox/mail','Mail')+
   row('本机邮件目录',watcher.handle?'正在检查已选目录':'仅限自己选定的 EML 文件夹','go','inbox/mail','FolderOpen')+
   row('公开校园消息',rt.feedInfo?.checked?'上次检查 '+when(rt.feedInfo.checked):'本地快照 '+campus.checked,'feedSources','','Rss')+
+  (onDevice()?'<details class="readings"><summary>各来源最近读取时间</summary><p class="fine">这里显示应用读到本机数据的时间。原站更新时间见各消息来源。</p><div id="source-readings"></div></details>':'')+
   (rt.backend&&rt.allowStop?`<div class="mini-actions">${btn('停止本机服务','quitService','','CircleStop','link')}</div>`:''))
  const data=panel(section('本机数据',status(rt.mode)),
    quickDetails(db)+`<div id="space-info">${note('数据与此浏览器和访问地址关联。换设备、换浏览器或清理网站数据前请先备份。','fine')}</div>
@@ -174,10 +175,19 @@ function help(){
 }
 register({
  help,backup,restore:restoreDialog,storage,
- theme:async color=>{if(!['light','dark'].includes(color))return;db.profile.theme=color;render();await save('profile')},
- preference:async k=>{
+ theme:color=>{
+  if(!['light','dark'].includes(color)||db.profile.theme===color)return
+  db.profile.theme=color
+  document.documentElement.dataset.theme=color
+  for(const button of $$('[data-act=theme]'))button.setAttribute('aria-pressed',String(button.dataset.id===color))
+  return save('profile')
+ },
+ preference:async(k,b)=>{
   if(!['compact','weather'].includes(k))return
-  db.profile[k]=!db.profile[k];render();await save('profile')
+  db.profile[k]=!db.profile[k]
+  b?.setAttribute('aria-checked',String(db.profile[k]))
+  if(k==='compact')document.body.classList.toggle('dense',db.profile.compact)
+  await save('profile')
   if(k==='weather'){if(db.profile[k])loadWeather(true);else rt.weather=null}
  },
  profileEdit:()=>{

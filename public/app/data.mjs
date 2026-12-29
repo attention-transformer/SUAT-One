@@ -58,6 +58,16 @@ export const landmarks=[
  ['gate','主校门','校门 西门 主入口 校门口','gate'],['merak','天璇楼','天璇 天旋 补卡 综合服务中心','gate'],['dubhe-front','天枢楼','天枢 天枢区 19A栋 19A楼','dubhe-air'],['quay','天权楼','天权 学研楼','megrez-sky'],['alioth-porch','玉衡楼','玉衡 学研楼','gallery-west'],['library','图书馆','主校区图书馆 主图 讨论间 自习 阅览室 还书 打印','library'],['centre','国际交流中心','交流中心 会议中心','panorama'],['court17','先行书院','先行书院 先行食堂 先行 17栋','court18'],['court18','袁庚书院','袁庚 袁庚食堂 18栋','court18'],['dawn','曙光书院','曙光 曙光食堂 墨子演讲厅 墨子厅 长征会议室','megrez-sky'],['dining','八分饱堂','八分饱 八分饱食堂 八分饱餐厅','dining'],['north-arch','开阳体育馆','开阳 羽毛球 体育馆 菜鸟驿站 开阳1号馆','north-arch'],['terrace-edge','开阳 2 号馆','开阳2号馆 开阳二号馆','mizar'],['football','足球场','足球场 田径场 操场 看台 跑道','football'],['basket','篮球场','篮球场','football'],['pool','泳池','无边泳池 游泳池','gallery-west'],['pickleball','匹克球场','匹克球','football'],['net-mouth','山侧网场','网球场','football'],['willow','湖心曲桥','曲桥 湖心 中央湖','willow'],['stone','图书馆侧桥','小桥 白桥','lib-roof'],['panorama','校园全景','航拍 全景','panorama']
 ].map(([id,name,aliases,image])=>({id,name,aliases,image}))
 export const flat=s=>String(s??'').normalize('NFKC').toLowerCase().replace(/[\s•·\-_—（）()]/g,'')
+export function matcher(q){
+ const parts=String(q||'').trim().split(/\s+/).map(flat)
+ return (...words)=>{
+  // The first field is the title. A full match here avoids normalizing a
+  // long message body. Keep the original cross-field search as the fallback.
+  if(parts.length===1&&flat(words[0]).includes(parts[0]))return true
+  const text=flat(words.join(' '))
+  return parts.every(part=>text.includes(part))
+ }
+}
 export function matches(q,...words){
  const text=flat(words.join(' '))
  return String(q||'').trim().split(/\s+/).every(s=>text.includes(flat(s)))

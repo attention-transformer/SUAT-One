@@ -1,8 +1,10 @@
+import {reveal} from './motion.mjs'
+import {swipeWeeks} from './week-swipe.mjs'
 import {editSafely,applyAction,undoEvent} from './event-editor.mjs'
 import {db,rt,save,updateProfile,commit,checkpoint} from './state.mjs'
 import {kinds,spotById,landmarks,guessSpot,building,colors,periods} from './data.mjs'
 import {today,timeNow,hhmm,plus,validDate,validTime,shortDate,fullDate,weekStart,weekday,dayIndex,relative,id,cleanEvent,offset,eventTime,eventSort,scheduleOn,eventStart,eventEnd,hasOverlap,overlapping,duplicateKey,repeated,previewImport,min,freeTime} from './domain.mjs'
-import {$,$$,esc,attr,icon,btn,ib,href,more,did,blank,dialog,topModal,close,ask,toast,download,submit,form,field,input,area,select,check,reference,external,section,subnav,panel,note,hint,row,titlebar,mapButton,worldButton,render,go,emit,register,mount,eventRow,week,dayPager,status,picks} from './ui.mjs'
+import {$,$$,esc,attr,icon,btn,ib,href,more,did,blank,dialog,topModal,close,ask,toast,download,submit,form,field,input,area,select,check,reference,external,section,subnav,panel,note,hint,row,titlebar,mapButton,worldButton,render,go,emit,register,mount,eventRow,week,chooseDay,dayPager,status,picks} from './ui.mjs'
 import {toICS,csv} from './imports.mjs'
 export const tabs=[['agenda','日程'],['week','周课表'],['exams','考试'],['grades','成绩与绩点'],['rooms','教室'],['planner','培养与转专业'],['tools','学习工具']]
 export const addBtn=(name='新建日程',kind='',cls='btn primary')=>btn(name,'new',kind,'Plus',cls)
@@ -115,15 +117,65 @@ function monthSheet(){
  ${[...'一二三四五六日'].map(v=>`<small>${v}</small>`).join('')}
  ${days.map(x=>`<button class="month-day ${x.slice(0,7)!==d.slice(0,7)?'outside':''} ${x===d?'selected':''} ${x===today()?'today':''}" ${did('day',x)} aria-label="${x}" aria-pressed="${d===x}">${Number(x.slice(-2))}${db.events.some(e=>!e.done&&e.date===x)?'<i></i>':''}</button>`).join('')}</div>`
 }
+function agendaRows(d){
+ const rows=scheduleOn(db.events,d)
+ return rows.length?rows.map(e=>eventRow(e)).join(''):blank('这天还没有安排','可以导入课程，或单独记一件事。',addBtn('添加安排','待办','btn')+importBtn())
+}
+function upcoming(d){
+ const up=db.events.filter(e=>!e.done&&e.date>d).slice(0,5)
+ return up.length?panel(section('接下来'),up.map(e=>eventRow(e,true)).join('')):''
+}
 function dayPage(){
- const d=rt.date,rows=scheduleOn(db.events,d),up=db.events.filter(e=>!e.done&&e.date>d).slice(0,5)
+ const d=rt.date
  const open=db.events.filter(e=>!e.done&&['待办','作业','还书'].includes(e.kind)&&eventEnd(e)<Date.now())
  return `<div class="double">
- <div class="stack">${panel(section(shortDate(d)+' '+weekday(d),dayPager(d)),week(d)+(rows.length?rows.map(e=>eventRow(e)).join(''):blank('这天还没有安排','可以导入课程，或单独记一件事。',addBtn('添加安排','待办','btn')+importBtn())))}
+ <div class="stack">${panel(section(shortDate(d)+' '+weekday(d),dayPager(d)),week(d)+'<div id="agenda-rows">'+agendaRows(d)+'</div>')}
  ${open.length?panel(section('未完成的待办',status(open.length+' 项','gold')),open.map(e=>eventRow(e,true)).join('')):''}
- ${up.length?panel(section('接下来'),up.map(e=>eventRow(e,true)).join('')):''}
+ <div id="agenda-next" class="stack-slot">${upcoming(d)}</div>
  </div>
  <aside class="stack">${panel('',monthSheet())}${panel(section('日历工具'),row('导入课表或日历','Excel、CSV、ICS','import','课程','FileUp')+row('导出到系统日历','在手机上接收日程提醒','calendarExport','','CalendarPlus')+row('学期与节次','校历、上课时间、停课日','term','','Settings2')+row('粘贴通知','提取活动、报名和截止时间','captureNotice','','ClipboardList')+row('找共同空档','按忙碌时段比较','findTime','','Clock'))}</aside></div>`
+}
+function mobileRows(d){
+ const scope=rt.scope||'课表与考试'
+ return db.events.filter(e=>e.date===d&&(scope==='全部日程'||e.kind==='课程'||e.kind==='考试')).map(e=>eventRow(e)).join('')||
+  blank(scope==='全部日程'?'当天还没有安排':'当天没有课程或考试','切换日期或补充自己的安排。',scope==='全部日程'?addBtn('新建日程','待办','btn'):addBtn('添加课程','课程','btn'))
+}
+const mobileWeek=d=>week(d)+'<p class="fine swipe-tip">左右滑动换周，点日期查看当天安排</p><div class="week-day">'+mobileRows(d)+'</div>'
+export function changeStudyDate(previous){
+ const d=rt.date
+ if(rt.tab==='agenda'){
+  const target=$('#agenda-rows')
+  if(!target)return false
+  const card=target.closest('.panel')
+  chooseDay(card,d)
+  $('.section h2',card).textContent=shortDate(d)+' '+weekday(d)
+  target.innerHTML=agendaRows(d)
+  $('#agenda-next').innerHTML=upcoming(d)
+  if(d.slice(0,7)!==previous.slice(0,7))$('.month').closest('.panel').innerHTML=monthSheet()
+  else for(const el of $$('.month-day')){
+   const chosen=el.dataset.id===d
+   if(chosen!==el.classList.contains('selected')){
+    el.classList.toggle('selected',chosen);el.setAttribute('aria-pressed',String(chosen))
+   }
+  }
+  reveal(target)
+  return true
+ }
+ if(rt.tab!=='week'||weekStart(previous)!==weekStart(d))return false
+ const pane=$('.mobile-week'),card=pane.closest('.panel')
+ chooseDay(card,d)
+ const control=$('.date-pick',card)
+ control.firstChild.textContent=shortDate(d)
+ $('input',control).value=d
+ for(const el of $$('.calendar-grid [data-date]',card)){
+  const active=el.dataset.date===d
+  el.classList.toggle('chosen',active)
+  if(el.matches('button'))el.setAttribute('aria-pressed',String(active))
+ }
+ const body=$('.week-day',pane)
+ body.innerHTML=mobileRows(d)
+ reveal(body)
+ return true
 }
 function weekPage(){
  const mon=weekStart(rt.date),dates=Array.from({length:7},(_,i)=>plus(mon,i))
@@ -133,9 +185,9 @@ function weekPage(){
  const term=mon<=db.profile.lastDate&&mon>=start?'第 '+(Math.floor(offset(mon,start)/7)+1)+' 周':''
  const renderCourse=e=>`<button type="button" ${did('event',e.id)} class="class-block ${colors[e.kind]}"><small>${esc(eventTime(e))}</small><strong>${esc(e.title)}</strong>${e.location?`<span>${esc(e.location)}</span>`:''}${overlapping(e,rows).length?'<em>时间重叠</em>':''}</button>`
  const bands=[['全天',e=>!e.start],['上午',e=>e.start&&e.start<'12:00'],['下午',e=>e.start>='12:00'&&e.start<'18:00'],['晚上',e=>e.start>='18:00']]
- const table=`<div class="calendar-grid"><div class="week-title">${term||'时段'}</div>${dates.map(d=>`<button ${did('day',d)} class="week-title ${d===rt.date?'chosen':''}">${weekday(d)} <b>${Number(d.slice(8))}</b></button>`).join('')}
- ${bands.filter(([n,f])=>n!=='全天'||rows.some(f)).map(([name,f])=>`<span class="period-name">${name}</span>${dates.map(d=>{const set=rows.filter(e=>e.date===d&&f(e));return `<div class="week-cell ${d===rt.date?'chosen':''}">${set.map(renderCourse).join('')}${!set.length?ib(d+' '+name+'添加课程','newSlot',d+'|'+name,'Plus','cell-add'):''}</div>`}).join('')}`).join('')}</div>`
- const mobile=`<div class="mobile-week">${week(rt.date)}<p class="fine swipe-tip">左右滑动换周，点日期查看当天安排</p>${rows.filter(e=>e.date===rt.date).map(e=>eventRow(e)).join('')||blank(scope==='全部日程'?'当天还没有安排':'当天没有课程或考试','切换日期或补充自己的安排。',scope==='全部日程'?addBtn('新建日程','待办','btn'):addBtn('添加课程','课程','btn'))}</div>`
+ const table=`<div class="calendar-grid"><div class="week-title">${term||'时段'}</div>${dates.map(d=>`<button ${did('day',d)} data-date="${d}" aria-pressed="${d===rt.date}" class="week-title ${d===rt.date?'chosen':''}">${weekday(d)} <b>${Number(d.slice(8))}</b></button>`).join('')}
+ ${bands.filter(([n,f])=>n!=='全天'||rows.some(f)).map(([name,f])=>`<span class="period-name">${name}</span>${dates.map(d=>{const set=rows.filter(e=>e.date===d&&f(e));return `<div data-date="${d}" class="week-cell ${d===rt.date?'chosen':''}">${set.map(renderCourse).join('')}${!set.length?ib(d+' '+name+'添加课程','newSlot',d+'|'+name,'Plus','cell-add'):''}</div>`}).join('')}`).join('')}</div>`
+ const mobile='<div class="week-window"><div class="mobile-week">'+mobileWeek(rt.date)+'</div></div>'
  return panel(section(shortDate(mon)+' – '+shortDate(dates[6]),dayPager(rt.date,true)),
  `<div class="spread controls">${picks(['课表与考试','全部日程'],scope,'weekScope')}<div class="acts">${btn('学期设置','term','','Settings2','link')}${btn('导出','calendarExport','','Download','link')}</div></div>`+
  (!rows.length?hint('本周还没有符合条件的安排。可先导入教务表，或切换到有课的周。','CalendarDays'):'')+table+mobile+
@@ -144,19 +196,7 @@ function weekPage(){
 }
 mount.study=()=>{
  const pane=$('.mobile-week')
- if(!pane)return
- let anchor=null
- pane.addEventListener('touchstart',e=>{
-  const finger=e.touches[0]
-  anchor=e.touches.length===1&&finger.clientX>22&&finger.clientX<innerWidth-22?finger:null
- },{passive:true})
- pane.addEventListener('touchcancel',()=>{anchor=null},{passive:true})
- pane.addEventListener('touchend',e=>{
-   const start=anchor;anchor=null
-   if(!start||e.touches.length||!e.changedTouches.length)return
-   const end=e.changedTouches[0],dx=end.clientX-start.clientX,dy=end.clientY-start.clientY
-   if(Math.abs(dx)>58&&Math.abs(dx)>Math.abs(dy)*1.8)emit('week',dx<0?'7':'-7')
- },{passive:true})
+ if(pane)swipeWeeks(pane,delta=>mobileWeek(plus(rt.date,delta)),delta=>emit('week',String(delta)))
 }
 function examSet(){
  const exams=db.events.filter(e=>e.kind==='考试')

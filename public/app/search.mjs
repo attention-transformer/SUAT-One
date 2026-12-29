@@ -1,12 +1,12 @@
 import {rt,db,save,commit,mark,toggle,fav} from './state.mjs'
-import {campus,services,refs,places,placeById,landmarks,building,spotById,evidence,matches,flat,guessSpot,checklist} from './data.mjs'
+import {campus,services,refs,places,placeById,landmarks,building,spotById,evidence,matches,matcher,flat,guessSpot,checklist} from './data.mjs'
 import {today,plus,fullDate,shortDate,validDate,weekday,when,id,relative,eventEnd,eventSort,eventTime,scheduleOn,stats,timeNow} from './domain.mjs'
 import {$,$$,esc,btn,ib,href,icon,section,status,panel,search,field,form,input,check,select,blank,row,reference,external,dialog,topModal,close,closeAll,did,go,emit,ask,toast,star,register,render,picks,note,hint,safeURL,more,copy} from './ui.mjs'
 import {directPlace,facilityNotices} from './place-find.mjs'
 import {roomAnswer} from './rooms.mjs'
 import {findSpots} from './routes.mjs'
 import {clubIndex,papersIndex,mentorMatch} from './explore.mjs'
-import {mailInfo,messages,specificMail} from './mail.mjs'
+import {keyOf,messages,specificMail} from './mail-index.mjs'
 const guide=campus.handbook
 const types={
  service:['办事','service','ClipboardList'],place:['设施','facility','MapPin'],spot:['地图','locate','Map'],resource:['来源','resource','Globe'],book:['手册','book','BookOpen'],
@@ -31,27 +31,35 @@ const clubItem=c=>result('club',c.id,c.name,c.unit,c.group)
 const resourceItem=r=>result('resource',r.id,r.title,r.category,r.fields||'')
 const bookItem=r=>result('book',r.id,r.title,r.category,r.headings.join(' '))
 const paperItem=p=>result('paper',p.id,p.title,p.venue||p.authors,[p.authors,p.doi,p.date].join(' '))
-const mailItem=m=>result('mail',globalThis.CampusImport.identity(m),m.subject||'邮件无主题',[m.senderName||m.senderEmail,when(m.date)].filter(Boolean).join('　'))
+const mailItem=m=>result('mail',keyOf(m),m.subject||'邮件无主题',[m.senderName||m.senderEmail,when(m.date)].filter(Boolean).join('　'))
 const spotItem=p=>result('spot',p.id,building(p.id),p.label,p.short)
 const timetableItem=e=>result('event',e.id,e.title,[e.date,eventTime(e),e.location].filter(Boolean).join('　'),e.kind+' '+e.teacher+' '+e.note)
 const searchResults=(q,scope,mail)=>{
- const results=[]
+ const results=[],match=matcher(q),t=flat(q),now=Date.now(),day=today()
  const add=(item,bonus=0,matched=false)=>{
    if(scope!=='全部'&&scope!==labels[item.type])return
-   if(!matched&&!matches(q,item.title,item.meta,item.words))return
-   const title=flat(item.title),t=flat(q)
+   if(!matched&&!match(item.title,item.meta,item.words))return
+   const title=flat(item.title)
    item.score=(title===t?125:title.startsWith(t)?90:title.includes(t)?65:flat(item.meta).includes(t)?42:7)+bonus
    results.push(item)
  }
  pages.forEach(([id,title,words])=>add(result('page',id,title,'',words),22))
- db.events.slice().sort(eventSort).forEach(e=>add(timetableItem(e),eventEnd(e)>Date.now()?20:0))
+ if(scope==='全部'||scope==='日程'){
+  const relevant=[]
+  for(const e of db.events){
+   const item=timetableItem(e)
+   if(match(item.title,item.meta,item.words))relevant.push({e,item})
+  }
+  relevant.sort((a,b)=>eventSort(a.e,b.e))
+  for(const {e,item} of relevant)add(item,eventEnd(e)>now?20:0,true)
+ }
  services.forEach(s=>add(serviceItem(s),17))
  places.filter(p=>p.evidence!=='model').forEach(p=>add(placeItem(p),19))
  guide.forEach(h=>add(bookItem(h),12))
  db.customLinks.forEach(l=>add(linkItem(l),9))
  if(scope==='全部'||scope==='地图')findSpots(q).forEach(p=>add(spotItem(p),p.main?7:0,true))
  if(scope==='全部'||scope==='导师')campus.people.filter(p=>mentorMatch(q,p)).forEach(p=>add(mentorItem(p),12,true))
- rt.feed.forEach(n=>add(newsItem(n),n.event&&n.event>=today()?18:5))
+ rt.feed.forEach(n=>add(newsItem(n),n.event&&n.event>=day?18:5))
  db.applications.forEach(t=>add(result('lead',t.id,t.title,t.stage+'　'+t.type,t.note),8))
  db.board.filter(p=>!p.hidden).forEach(p=>add(result('post',p.id,p.title,p.type,p.text+' '+p.location),6))
  clubIndex.forEach(c=>add(clubItem(c),11));campus.resources.forEach(r=>add(resourceItem(r)))

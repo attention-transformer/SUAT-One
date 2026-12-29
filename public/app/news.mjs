@@ -89,7 +89,7 @@ function newsPage(){
 }
 export function news(){
  if(rt.tab==='briefs'&&rt.newsDate==='即将举行')rt.newsDate='所有日期'
- const controls=rt.tab==='mail'?btn('导入邮件','mailImport','','FileUp')+btn('连接与诊断','connection','','Settings2','btn primary'):rt.tab==='todos'?href('打开收件箱','inbox/mail','Mail','btn'):(rt.tab==='news'?captureButton():'')+digestButton()+(rt.tab==='subscriptions'?btn('管理关注','interests','','SlidersHorizontal','btn'):'')
+ const controls=rt.tab==='mail'?reference('email','link','学校邮箱官网'):rt.tab==='todos'?href('打开收件箱','inbox/mail','Mail','btn'):(rt.tab==='news'?captureButton():'')+digestButton()+(rt.tab==='subscriptions'?btn('管理关注','interests','','SlidersHorizontal','btn'):'')
  return titlebar('消息中心',controls)+subnav('inbox',newsTabs)+(rt.tab==='mail'?mailInbox():rt.tab==='todos'?mailTasks():newsPage())
 }
 function retryButton(){
