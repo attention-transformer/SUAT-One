@@ -69,7 +69,44 @@ export function createStorage(db,rt){
   try{await read(safe);signal({changed:true})}
   catch{signal({error:'未能读取其他窗口的更改，请检查本机存储。'})}
  }
- async function load(){
+ // A navigation can abort IndexedDB while another tab holds the write lock.
+ // Keep only numeric onboarding choices in this tab until the queue drains.
+ const taskKey=prefix+'pending-checklist'
+ let pendingChecks
+ function rememberChecks(before){
+  if(!database||dirty.has('checklist'))return
+  const rev=revisions.checklist||0
+  const plan=pendingChecks??={rev,steps:[before]}
+  if(rev>plan.rev){plan.steps.splice(0,rev-plan.rev);plan.rev=rev}
+  plan.steps.push(db.checklist)
+  try{sessionStorage.setItem(taskKey,JSON.stringify(plan))}catch{/* the write still proceeds */}
+ }
+ function forgetChecks(){
+  pendingChecks=null
+  try{sessionStorage.removeItem(taskKey)}catch{}
+ }
+ async function resumeChecks(max){
+  if(!database)return
+  try{pendingChecks=JSON.parse(sessionStorage.getItem(taskKey))}catch{return forgetChecks()}
+  if(!pendingChecks)return
+  const {rev,steps}=pendingChecks
+  const valid=list=>Array.isArray(list)&&list.length<=max&&new Set(list).size===list.length&&
+    list.every(i=>Number.isInteger(i)&&i>=0&&i<max)
+  if(!Number.isSafeInteger(rev)||rev<0||!Array.isArray(steps)||steps.length<2||!steps.every(valid))return forgetChecks()
+  const saved=db.checklist,wanted=steps.at(-1)
+  const same=row=>row?.length===saved.length&&row.every((n,i)=>saved[i]===n)
+  if(same(wanted))return forgetChecks()
+  const index=(revisions.checklist||0)-rev
+  db.checklist=wanted
+  if(!same(steps[index])){
+   // Never replay across an unrelated update, including a reset in another tab.
+   forgetChecks();dirty.add('checklist');conflict(['checklist']);rt.storageError=true
+   signal({error:'另一窗口已更新新生清单。请核对保留的进度。'})
+   return
+  }
+  await enqueue(['checklist'])
+ }
+ async function load(maxTasks){
   try{
    database=await new Promise((ok,no)=>{
     const req=indexedDB.open('SUAT-One',1)
@@ -91,6 +128,7 @@ export function createStorage(db,rt){
     channel.onmessage=e=>receive(e.data)
    }catch{/* A blocked channel does not disable transaction checks. */}
   }
+  await resumeChecks(maxTasks)
   if(!database&&!channel)window.addEventListener('storage',e=>{
    if(e.key===prefix+revisionKey)receive(Object.keys(db).filter(k=>(local(revisionKey)?.[k]||0)!==(revisions[k]||0)))
   })
@@ -185,6 +223,7 @@ export function createStorage(db,rt){
     if(n)writing.set(k,n)
     else{writing.delete(k);if(missed.delete(k))again.push(k)}
    }
+   if(pendingChecks&&!writing.has('checklist'))forgetChecks()
    if(again.length)receive(again)
   })
   return queue
@@ -194,7 +233,7 @@ export function createStorage(db,rt){
   if(conflicts.size&&!force)return false
   return dirty.size?enqueue([...dirty],{force}):true
  }
- return {load,retryStorage,
+ return {load,retryStorage,rememberChecks,
   save:(...keys)=>enqueue(keys.length?[...new Set(keys)]:Object.keys(db)),
   changeEvents:decide=>enqueue(['events'],{decide}),
   checkpoint:()=>({...revisions}),

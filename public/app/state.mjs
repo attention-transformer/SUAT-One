@@ -1,6 +1,6 @@
 import {createStorage} from './storage.mjs'
 import {today} from './domain.mjs'
-import {campus,periods,bibliography} from './data.mjs'
+import {campus,periods,bibliography,checklist} from './data.mjs'
 import {publicKey,accountArticles} from './mp-issues.mjs'
 import seedMP from '../data/mp-headlines.json' with {type:'json'}
 export function mergeHeadlines(web,articles){
@@ -36,7 +36,7 @@ export async function commit(values,guard=checkpoint()){
 }
 export const updateProfile=(changes,guard)=>commit({profile:{...db.profile,...changes}},guard)
 export async function load(){
- await storage.load()
+ await storage.load(checklist.length)
  db.profile={...defaults().profile,...db.profile}
 }
 export const persist=async()=>navigator.storage?.persist?.()
@@ -58,8 +58,9 @@ export function toggle(type,id){
  return {yes:!old,prior,written:save(...Object.keys(prior))}
 }
 export function changeSet(key,v){
- const has=db[key].includes(v)
- db[key]=has?db[key].filter(x=>x!==v):[v,...db[key]]
+ const before=db[key],has=before.includes(v)
+ db[key]=has?before.filter(x=>x!==v):[v,...before]
+ if(key==='checklist')storage.rememberChecks(before)
  save(key);return !has
 }
 export function mark(id){

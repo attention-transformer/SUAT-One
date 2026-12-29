@@ -66,4 +66,52 @@ async function exercise(ui){
  console.log(ui.width,'rapid checks, atomic saved article, undo and stale undo guard passed')
  await p.context().close()
 }
-run(async({create})=>{for(const w of [390,1440])await exercise(await create(w))}).catch(e=>{console.error(e);process.exitCode=1})
+// Hold the database lock in a different page. Reload immediately after
+// changing multiple tasks, without pausing to let the first write finish.
+async function pendingChecks({p,go,origin,errors}){
+ await go('campus/fresh')
+ const guard=await p.context().newPage()
+ try{
+  await guard.goto(origin+'#home')
+  await guard.locator('main h1').waitFor()
+  await guard.evaluate(()=>new Promise((ok,no)=>{
+   const r=indexedDB.open('SUAT-One',1)
+   r.onsuccess=()=>{window.queueHolder=r.result;ok()}
+   r.onerror=()=>no(r.error)
+  }))
+  const choices=p.locator('main [name=checklistItem]')
+  const read=()=>choices.evaluateAll(xs=>xs.flatMap((el,i)=>el.checked?[i]:[]))
+  const key='suat-one.v1.pending-checklist'
+  await guard.evaluate(()=>new Promise((ok,no)=>{
+   const tx=queueHolder.transaction('values','readwrite'),store=tx.objectStore('values'),start=performance.now()
+   function hold(){store.get('@revisions').onsuccess=()=>{ok();if(performance.now()-start<350)hold()}}
+   hold()
+   tx.onabort=()=>no(tx.error)
+  }))
+  await choices.evaluateAll(items=>{for(const i of [0,1,0,2])items[i].click()})
+  await p.reload()
+  await choices.first().waitFor()
+  assert.deepEqual(await read(),[1,2])
+  assert.equal(await p.evaluate(k=>sessionStorage.getItem(k),key),null)
+  await p.reload()
+  await choices.first().waitFor()
+  assert.deepEqual(await read(),[1,2])
+  // A different window saved after this tab staged its intention. An
+  // unrelated revision may not be overwritten even if values look familiar.
+  await p.evaluate(k=>sessionStorage.setItem(k,JSON.stringify({rev:0,steps:[[],[0]]})),key)
+  await p.reload()
+  await p.locator('#storage-alert [data-act=retryStorage]').waitFor()
+  assert.deepEqual(await read(),[0])
+  const stored=await guard.evaluate(()=>new Promise((ok,no)=>{
+   const r=queueHolder.transaction('values').objectStore('values').get('checklist')
+   r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)
+  }))
+  assert.deepEqual(stored.slice().sort(),[1,2])
+  assert.deepEqual(errors,[])
+  console.log('Immediate reload, pending checklist, replay once and conflict protection passed')
+ }finally{await p.context().close()}
+}
+run(async({create})=>{
+ await pendingChecks(await create(390))
+ for(const w of [390,1440])await exercise(await create(w))
+}).catch(e=>{console.error(e);process.exitCode=1})

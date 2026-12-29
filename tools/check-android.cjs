@@ -15,6 +15,10 @@ const digest=b=>createHash('sha256').update(b).digest('hex')
 const run=(cmd,args)=>execFileSync(cmd,args,{encoding:'utf8',windowsHide:true,timeout:45000,maxBuffer:4096*1024})
 const expectedId='dev.suatone.daily'
 const assets='assets/flutter_assets/assets/'
+// Public certificate fingerprint of the three Beta 3 APKs. A different
+// developer key is fine for local builds, but cannot update existing installs.
+const previousCertificate='91ee70bf802262dffb19a751b3dae0932ec301f5288aef83ffa2088b6d5b20a5'
+const upgrade=process.argv.includes('--upgrade')||process.env.SUAT_CHECK_UPGRADE==='1'
 let signer
 for(const [arch,name] of apks){
  const built=path.join(root,'mobile/build/app/outputs/flutter-apk','app-'+arch+'-release.apk')
@@ -26,6 +30,7 @@ for(const [arch,name] of apks){
  assert(signature&&/Verified using v[23].*:\s*true/i.test(verification),'Missing verified Android signature')
  signer??=signature
  assert.equal(signature,signer)
+ if(upgrade)assert.equal(signature,previousCertificate,'Different signing certificate: these files cannot upgrade Beta 3')
  const info=run(aapt,['dump','badging',file])
  const pkg=info.split('\n')[0]
  assert(pkg.includes("name='"+expectedId+"'"),pkg)
