@@ -89,12 +89,33 @@ async function drag({p,go},reduced){
  await go('study/week?date=2026-12-29')
  const pane=p.locator('.mobile-week')
  const send=(type,x,y=110)=>pane.evaluate((el,{type,x,y})=>{
-  const point={clientX:x,clientY:y}
-  const e=new Event(type,{bubbles:true,cancelable:true})
-  Object.assign(e,{touches:/end|cancel/.test(type)?[]:[point],changedTouches:[point]})
-  el.dispatchEvent(e)
-  const value=getComputedStyle(el).transform
-  return {x:value==='none'?0:new DOMMatrixReadOnly(value).m41,next:!!document.querySelector('.week-neighbor')}
+  const offset=()=>{
+   const value=getComputedStyle(el).transform
+   return value==='none'?0:new DOMMatrixReadOnly(value).m41
+  }
+  const dispatch=(name,left)=>{
+   const point={clientX:left,clientY:y}
+   const e=new Event(name,{bubbles:true,cancelable:true})
+   Object.assign(e,{touches:/end|cancel/.test(name)?[]:[point],changedTouches:[point]})
+   el.dispatchEvent(e)
+  }
+  if(type==='intercept'){
+   // Pause in the same task as pointer release. A fixed sleep can skip a
+   // transition entirely under load, leaving a different week onscreen.
+   dispatch('touchend',x)
+   const a=el.getAnimations().find(a=>a.effect.getKeyframes().some(f=>f.transform))
+   a.pause()
+   a.currentTime=a.effect.getTiming().duration*.28
+   const before=offset()
+   dispatch('touchstart',85)
+   const picked=offset()
+   dispatch('touchmove',115)
+   const moved=offset()
+   dispatch('touchcancel',115)
+   return {before,picked,moved}
+  }
+  dispatch(type,x)
+  return {x:offset(),next:!!document.querySelector('.week-neighbor')}
  },{type,x,y})
  const settled=async date=>{
   await p.waitForFunction(date=>!document.querySelector('.week-neighbor')&&
@@ -109,6 +130,14 @@ async function drag({p,go},reduced){
  assert.deepEqual(await send('touchmove',179,217),{x:0,next:false})
  await send('touchend',179,217)
  await settled('2026-12-29')
+ if(!reduced){
+  await send('touchstart',205)
+  await send('touchmove',78)
+  const {before,picked,moved}=await send('intercept',78)
+  assert(before<-127&&Math.abs(before-picked)<1,'second gesture jumped')
+  assert(Math.abs(moved-picked-30)<1,'second gesture did not follow')
+  await settled('2026-12-29')
+ }
  await send('touchstart',205)
  await send('touchmove',78)
  await send('touchend',78)

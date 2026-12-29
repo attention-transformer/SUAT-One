@@ -75,9 +75,17 @@ async function run(routine,overrides={}){
   const noDialog=async()=>{await p.waitForFunction(()=>!document.querySelector('dialog[open]'))}
   // Only for cleanup. Never confirm an unrelated destructive action.
   const discardDialogs=async()=>{
-   for(let i=0;i<12&&await top().count();i++){
-    if(await top().getAttribute('data-discard')!==null)await top().locator('[data-yes]').click()
-    else await close()
+   for(let i=0;i<12;i++){
+    const [count,discard]=await p.locator('dialog[open]').evaluateAll(sheets=>[
+     sheets.length,sheets.at(-1)?.hasAttribute('data-discard')
+    ])
+    if(!count)return
+    if(!discard){await close();continue}
+    // The confirmation closes first. Its native close event resolves the
+    // editor's promise later, so wait for both dialogs before touching another.
+    assert(count>=2,'discard prompt without an editor')
+    await p.locator('dialog[open][data-discard] [data-yes]').click()
+    await p.waitForFunction(n=>document.querySelectorAll('dialog[open]').length<=n,count-2)
    }
    assert.equal(await top().count(),0,'unexpected modal loop during cleanup')
   }
