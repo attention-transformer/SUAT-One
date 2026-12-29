@@ -1,18 +1,23 @@
-# 深理日常 · SUAT One
+# 深理日常
 
-给深圳理工大学同学用的校园助手。看看下一节课在哪儿、校巴还有几站、今天有哪些讲座可以报名。
+**SUAT One · 2.0 Beta 4** 2026-12-29
 
-**学生独立开发 · 非学校官方应用 · 2.0 Beta 4 · 2026 年 12 月 29 日**
+查上课地点、看校巴到站时间、找讲座。由深圳理工大学学生独立开发，非学校官方应用。
 
-| 你用的设备 | 点这里下载 | 适合做什么 |
-| --- | --- | --- |
-| 安卓手机 | **[下载安卓版 · 64 位](https://github.com/attention-transformer/SUAT-One/releases/download/v2.0.0-beta.4/SUAT-One-Android-arm64.apk)** | 随手查课表、校巴和通知，把下一节课放到手机桌面 |
-| Windows 电脑 | **[下载 Windows 完整版](https://github.com/attention-transformer/SUAT-One/releases/download/v2.0.0-beta.4/SUAT-One-Windows-x64.zip)** | 批量整理课表、考试和成绩，连接公众号和校园邮箱 |
-| 电脑上先试试看 | **[下载免安装体验版](https://github.com/attention-transformer/SUAT-One/releases/download/v2.0.0-beta.4/SUAT-One-Offline.html)** | 下载后用 Chrome 或 Edge 打开，试用课表、地图和随包资料 |
+**第一次用，选一个版本就够了。**
 
-**第一次用，选一项下载就够了。** 安卓可以独立查校巴和公开消息，教务登录留到导课表时再做。iPhone 暂无可安装版本。
+**[下载安卓版 · 64 位](https://github.com/attention-transformer/SUAT-One/releases/download/v2.0.0-beta.4/SUAT-One-Android-arm64.apk)**　[安装步骤](#安卓手机)<br>
+查校巴、看通知无需教务登录。导入课表后，可以把下一节课放到手机桌面。
 
-**已经在用旧版？** 先看[升级与换机](#升级与换机)，保留原数据和备份。想知道这次改了什么，可以直接看[本次更新](#本次更新)和[优化前后对比](#优化前后对比)。
+**[下载 Windows 完整版](https://github.com/attention-transformer/SUAT-One/releases/download/v2.0.0-beta.4/SUAT-One-Windows-x64.zip)**　[启动步骤](#windows-电脑)<br>
+批量整理课表、考试和成绩，连接公众号和校园邮箱。
+
+**[下载免安装体验版](https://github.com/attention-transformer/SUAT-One/releases/download/v2.0.0-beta.4/SUAT-One-Offline.html)**<br>
+在电脑上用 Chrome 或 Edge 打开，试用课表、地图和随包资料。
+
+iPhone 暂无可安装版本。已在使用旧版的同学，请先看[升级与换机](#升级与换机)，保留原数据和备份。
+
+[本次更新](#本次更新) · [优化前后对比](#优化前后对比) · [全部下载](https://github.com/attention-transformer/SUAT-One/releases/tag/v2.0.0-beta.4)
 
 [第一次使用](#第一次使用) · [导入课表](#导入课表) · [查校巴](#查校巴) · [看通知和讲座](#看通知和讲座) · [连接校园邮箱](#连接校园邮箱) · [找自习地点和预约](#找自习地点和预约) · [常见问题](#常见问题)
 
