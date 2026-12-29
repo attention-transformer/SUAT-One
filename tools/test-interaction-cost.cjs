@@ -17,7 +17,7 @@ async function heap(ui,m){
   if(gc)await session.send('HeapProfiler.collectGarbage')
   const {metrics}=await session.send('Performance.getMetrics')
   const data=Object.fromEntries(metrics.map(v=>[v.name,v.value]))
-  return {heapMiB:short(data.JSHeapUsedSize/1048576),nodes:data.Nodes,layouts:data.LayoutCount,
+  return {heapMiB:short(data.JSHeapUsedSize/1048576),capacityMiB:short(data.JSHeapTotalSize/1048576),nodes:data.Nodes,layouts:data.LayoutCount,
    scriptMs:short(data.ScriptDuration*1000),taskMs:short(data.TaskDuration*1000)}
  }
  await seed(ui,m,420,.6,.1)
@@ -64,7 +64,7 @@ async function typing(ui,m){
    requestAnimationFrame(()=>requestAnimationFrame(()=>record.elapsed=performance.now()-start))
   },true)
  })
- const n=m>5000?6:12
+ const n=24
  for(let i=0;i<n;i++){
   await p.keyboard.insertText(i%2?'座':'讲')
   await once(p)
@@ -98,6 +98,7 @@ async function startup(ui,delay){
  const data=await p.evaluate(()=>({
   ...window.clientStart,
   paint:performance.getEntriesByType('paint').find(x=>x.name==='first-contentful-paint')?.startTime,
+  staticBytes:performance.getEntriesByType('resource').filter(v=>!v.name.includes('/api/')).reduce((sum,v)=>sum+v.transferSize,0),
   calls:performance.getEntriesByType('resource').filter(v=>v.name.includes('/api/')&&!v.name.includes('/live')).map(v=>new URL(v.name).pathname)
  }))
  return {delay,...data,gap:data.ready-data.page}
@@ -107,6 +108,7 @@ if(process.env.ENGINE==='webkit')throw Error('Chrome is required for the memory 
 run(async({create,browser})=>{
  const result={version:browser.version(),width:390,at:new Date().toISOString(),heap:[],typing:[],startup:[]}
  async function take(task,arg){
+  if(process.env.COST_ONLY&&process.env.COST_ONLY!==task.name)return
   const ui=await create(result.width)
   ui.p.setDefaultTimeout(90000)
   try{
@@ -116,6 +118,7 @@ run(async({create,browser})=>{
    console.log(task.name,arg,row.peakMiB??row.p50??row.gap)
   }finally{await ui.p.context().close()}
  }
+ if(process.env.COST_ONLY)assert(['typing','heap','startup'].includes(process.env.COST_ONLY),'Unknown cost scenario')
  const sizes=[60,600,3000,6000,10000]
  for(const n of [...sizes,...sizes.reverse()])await take(heap,n)
  for(const n of [60,3000,10000])await take(typing,n)

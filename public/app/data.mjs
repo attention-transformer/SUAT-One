@@ -60,10 +60,13 @@ export const landmarks=[
 export const flat=s=>String(s??'').normalize('NFKC').toLowerCase().replace(/[\s•·\-_—（）()]/g,'')
 export function matcher(q){
  const parts=String(q||'').trim().split(/\s+/).map(flat)
+ const han=parts.length===1&&/^[\u4e00-\u9fff]+$/.test(parts[0])&&parts[0]
  return (...words)=>{
-  // The first field is the title. A full match here avoids normalizing a
-  // long message body. Keep the original cross-field search as the fallback.
-  if(parts.length===1&&flat(words[0]).includes(parts[0]))return true
+  // An exact match of ordinary Han ideographs survives NFKC, case folding
+  // and separator removal. A miss must still cover the full joined fields.
+  if(han){
+   for(const word of words)if(typeof word==='string'&&word.includes(han))return true
+  }else if(parts.length===1&&flat(words[0]).includes(parts[0]))return true
   const text=flat(words.join(' '))
   return parts.every(part=>text.includes(part))
  }
