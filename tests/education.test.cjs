@@ -134,6 +134,9 @@ test('从学校登录实际落地的 /home/ 发起同步，首页只用来导航
    await run('sync');assert.equal(opened.length,0)
  }
  url='https://jw.suat-sz.edu.cn/home/'
+ await run('scan')
+ assert.equal(school.status().stage,'landing')
+ assert.equal(opened.length,0)
  await run('sync')
  assert.deepEqual(opened,['courses','exams','grades'])
  assert.equal(school.status().direct,true)

@@ -44,8 +44,18 @@ export function dataStat(){return {events:db.events.length,grades:db.grades.leng
 export function fav(type,id){return db.favs.includes(type+':'+id)}
 export function toggle(type,id){
  const key=type+':'+id,old=db.favs.includes(key)
+ const prior={favs:db.favs}
+ // Save a live article or paper with its bookmark in the same transaction.
+ const field=type==='news'?'savedNews':type==='paper'?'savedPapers':''
+ if(field){
+  prior[field]=db[field]
+  const item=!old&&(type==='news'?rt.feed.find(p=>p.id===id):
+   db.savedPapers.find(p=>p.id===id)||bibliography.items.find(p=>p.id===id)||rt.papers.items.find(p=>p.id===id))
+  db[field]=db[field].filter(p=>p.id!==id)
+  if(item)db[field].unshift(item)
+ }
  db.favs=old?db.favs.filter(k=>k!==key):[key,...db.favs]
- return {yes:!old,written:save('favs')}
+ return {yes:!old,prior,written:save(...Object.keys(prior))}
 }
 export function changeSet(key,v){
  const has=db[key].includes(v)
@@ -56,7 +66,7 @@ export function mark(id){
  if(!db.read.includes(id)){db.read=[id,...db.read.slice(0,9999)];save('read')}
 }
 export const onDevice=()=>!window.SUAT_PWA&&location.protocol==='http:'&&location.hostname==='127.0.0.1'
-let session='',getting=null
+let session='',getting=null,sessionChanged=false
 export async function api(path,data,retry=true){
  if(!onDevice())throw new Error('此功能需要本机服务。请使用 Windows 启动入口。')
  if(!session){
@@ -67,7 +77,7 @@ export async function api(path,data,retry=true){
   await getting
  }
  const r=await fetch('/api/'+path,{method:data===undefined?'GET':'POST',headers:{'x-suat-key':session,'Content-Type':'application/json'},body:data===undefined?undefined:JSON.stringify(data),cache:'no-store',signal:AbortSignal.timeout(36000)})
- if(r.status===403&&retry){session='';return api(path,data,false)}
+ if(r.status===403&&retry){session='';sessionChanged=true;return api(path,data,false)}
  const value=await r.json()
  if(!r.ok)throw new Error(value.error||'本机服务无法完成操作。')
  return value
@@ -122,7 +132,7 @@ async function checkSources(force){
   if(s?.mail?.rev==null||s.feed?.rev==null)throw Error()
   status=s
  })
- const first=!rt.backend,notify=rt.backend||!rt.apiChecked
+ const first=!rt.backend||sessionChanged,notify=rt.backend||!rt.apiChecked
  rt.apiChecked=true
  if(!ok){
   rt.backend=false;rt.school=null;rt.mpStatus=null;rt.roomHistoryAvailable=false;rt.boardAvailable=false
@@ -131,16 +141,19 @@ async function checkSources(force){
   return
  }
  const {mail,feed,accounts,education,roomHistory,buses,alarms}=status
+ const restarted=sessionChanged
+ sessionChanged=false
  const schoolChanged=rt.school?.rev!==education?.rev
  const mpChanged=rt.mpStatus?.rev!==accounts?.rev
  const busyChanged=rt.feedInfo?.running!==feed.running
  // A confirmed withdrawal must also remove private content if /mail fails.
  const cleared=rt.localMail.length>0&&(
-  mail.count+Number(mail.imap?.count||0)===0||
+  restarted||Number(mail.count)+Number(mail.imap?.count||0)===0||
   rt.mail.imap?.active&&!mail.imap?.active||rt.mail.auth&&!mail.auth)
  if(cleared){rt.localMail=[];lastMail=-1}
  Object.assign(rt,{backend:true,mail,feedInfo:feed,mpStatus:accounts||null,school:education||null,
   alarms:alarms||null,roomHistoryAvailable:!!roomHistory,boardAvailable:!!buses})
+ if(cleared)update('withdraw')
  if(mpChanged||schoolChanged||first)window.dispatchEvent(new CustomEvent('suat-links'))
  connectEvents()
  // Fast readers paint together. A slow reader does not hide a working login.
@@ -174,6 +187,7 @@ async function checkSources(force){
   rt.mpItems=accountArticles(rt.webFeed,rt.mpRaw)
   rt.feed=mergeHeadlines(rt.webFeed,rt.mpItems)
  }
+ rt.headlinesChanged=newHeadlines
  update(first&&!announced?'connect':newMail&&!announced?'mail':newHeadlines||busyChanged?'sync':'status')
 }
 export async function refresh(force=false){

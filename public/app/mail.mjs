@@ -1,3 +1,4 @@
+import {removeRecord} from './removal.mjs'
 import {inspectMail} from './backup.mjs'
 import {db,rt,save,commit,checkpoint,mark,api,refresh,changeSet,fav,onDevice} from './state.mjs'
 import {matches,guessSpot,colors} from './data.mjs'
@@ -105,6 +106,15 @@ function mailDetail(key){
  const d=dialog('邮件详情',body,'wide',{done:()=>{if(rt.view==='inbox')render()}})
  d.mailKey=key
 }
+window.addEventListener('suat-data',e=>{
+ if(e.detail!=='withdraw')return
+ // Discard revoked source content immediately, including the native exit animation.
+ for(const sheet of $$('dialog[open]').reverse()){
+  if(!sheet.mailKey||specificMail(sheet.mailKey))continue
+  $('.dialog-body',sheet).textContent='已移除本机收信副本。'
+  sheet.close()
+ }
+})
 function emptyInbox(){
  const imap=rt.backend&&rt.mail?.imap
  if(imap?.activity)return blank('正在接收邮件','收信后会自动分类。','','Mail')
@@ -265,6 +275,7 @@ register({
    field('这场讲座的领域',choice('subject',lib.subjects.filter(v=>v!=='待确认'),'subject/'+key),'full')+
    note('分类规则只保存在此浏览器，不改动学校邮箱。','full fine')),'compact')
   const f=$('form',d),{group,type,subject}=f.elements
+  d.mailKey=key
   f.rule={key,sender}
   const updateSubject=()=>{
    const auto=lib.classify(m,{[i.senderKey]:group.value}).type
@@ -277,10 +288,7 @@ register({
  rules:()=>dialog('分类规则',note('在邮件详情中可调整发件人分组、单封邮件类型和讲座领域。现有规则 '+Object.keys(db.mailRules).length+' 条。')+`<div class="mini-actions">${btn('恢复自动判断','resetRules','','Undo2')}</div>`),
  resetRules:async()=>{if(await ask('清除分类规则？','将恢复全部自动判断。','清除',true)){await commit({mailRules:{}});close();render()}},
  mailImport:()=>dialog('导入邮件文件',form('letters',field('选择 EML、MBOX 或 JSON',input('files','','file','multiple required accept=".eml,.mbox,.json"'),'full','每批总大小不超过 32 MB。')+hint('文件在此浏览器中解析并保存为本机副本。正文显示为纯文字，链接由你决定是否打开。','Lock','full'),'解析并预览')),
- async removeLetter(key){
-  if(!await ask('删除这封导入的副本？','不会改动原始文件或远端邮箱。','删除',true))return
-  await commit({importedMail:db.importedMail.filter(m=>keyOf(m)!==key)});close();render()
- },
+ removeLetter:key=>removeRecord('importedMail',key,'删除这封导入的副本？','不会改动原始文件或远端邮箱。',{identify:keyOf}),
  async clearImported(){
   const guard=checkpoint()
   if(!await ask('清空已导入的邮件副本？','仅删除网页中通过文件导入的 '+db.importedMail.length+' 封副本。','清空',true))return

@@ -1,7 +1,8 @@
+import {removeRecord} from './removal.mjs'
 import {rt,db,save,commit,mark,toggle,fav} from './state.mjs'
 import {campus,services,refs,places,placeById,landmarks,building,spotById,evidence,matches,matcher,flat,guessSpot,checklist} from './data.mjs'
 import {today,plus,fullDate,shortDate,validDate,weekday,when,id,relative,eventEnd,eventSort,eventTime,scheduleOn,stats,timeNow} from './domain.mjs'
-import {$,$$,esc,btn,ib,href,icon,section,status,panel,search,field,form,input,check,select,blank,row,reference,external,dialog,topModal,close,closeAll,did,go,emit,ask,toast,star,register,render,picks,note,hint,safeURL,more,copy} from './ui.mjs'
+import {resultBlocks,$,$$,esc,btn,ib,href,icon,section,status,panel,search,field,form,input,check,select,blank,row,reference,external,dialog,topModal,close,closeAll,did,go,emit,ask,toast,star,register,render,picks,note,hint,safeURL,more,copy} from './ui.mjs'
 import {directPlace,facilityNotices} from './place-find.mjs'
 import {roomAnswer} from './rooms.mjs'
 import {findSpots} from './routes.mjs'
@@ -201,26 +202,32 @@ export function findSaved(key){
   default:return null
  }
 }
-export function savedPage(){
+export function savedPage(update=false){
  const list=db.favs.map(key=>[key,findSaved(key)])
  const groups=[...new Set(list.filter(([,i])=>i).map(([,i])=>labels[i.type]))]
  const current=groups.includes(rt.favFilter)?rt.favFilter:'全部'
  const filtered=list.filter(([,i])=>(current==='全部'||i&&labels[i.type]===current)&&(!rt.query||i&&matches(rt.query,i.title,i.meta,i.words)))
- return `<div class="double">${panel(section('收藏夹',status(filtered.length+' 项')),
+ const blocks=resultBlocks({count:status(filtered.length+' 项'),list:
+  (filtered.length?filtered.slice(0,rt.page*32).map(([k,i])=>i?searchRow(i,true):`<div class="spread unresolved">${note('原内容当前不可用')}${btn('移除','removeSaved',k,'X','link')}</div>`).join('')+(filtered.length>rt.page*32?btn('更多收藏','nextSaved','','ChevronDown','link'):''):blank(db.favs.length?'没有匹配项':'收藏常用内容','点击文章、设施或导师旁的书签，即可在这里找到。',btn('去搜索','search','','Search'),'Bookmark'))},update)
+ if(update)return
+ return `<div class="double">${panel(section('收藏夹',blocks.count),
   `<div class="controls">${search('savedQuery','搜索已收藏的内容',rt.query)}</div>`+picks(['全部',...groups],current,'savedType')+
-  (filtered.length?filtered.slice(0,rt.page*32).map(([k,i])=>i?searchRow(i,true):`<div class="spread unresolved">${note('原内容当前不可用')}${btn('移除','removeSaved',k,'X','link')}</div>`).join('')+(filtered.length>rt.page*32?btn('更多收藏','nextSaved','','ChevronDown','link'):''):blank(db.favs.length?'没有匹配项':'收藏常用内容','点击文章、设施或导师旁的书签，即可在这里找到。',btn('去搜索','search','','Search'),'Bookmark')))}
+  blocks.list)}
  <aside class="stack">${panel(section('我的常用链接',btn('新增','editLink','','Plus','link')),db.customLinks.map(l=>row(l.title,new URL(l.url).hostname,'personalLink',l.id,'Link')).join('')||note('保存自己的课程网站、书院入口或资料库地址。'))}
  ${panel(section('常用功能'),row('自定义首页','编辑常用入口和顺序','shortcuts','','LayoutGrid')+row('我的关注','管理校园消息关键词','interests','','Bell')+row('我的跟进','导师、论文与报名','go','explore/trail','Flag'))}</aside></div>`
 }
-export function sourcePage(){
+export function sourcePage(update=false){
  const genre=rt.sourceGenre||'全部分类'
  const all=campus.resources.filter(r=>(genre==='全部分类'||r.category===genre)&&matches(rt.query,r.title,r.category,r.url,r.fields,r.status))
  const categories=[...new Set(campus.resources.map(r=>r.category))]
  const items=all.slice(0,rt.page*26).map(r=>`<div class="opportunity">${row(r.title,r.category,'resource',r.id,'Globe',status(r.status))}${star('resource',r.id)}</div>`).join('')
- return `<div class="double">${panel(section('校园资源目录',status(all.length+' 项')),
-  `<div class="controls">${search('sourceQuery','查名称、栏目或域名',rt.query)}${select('sourceGenre',['全部分类',...categories],genre,'class="compact-select" aria-label="来源分类"')}</div>`+
+ const blocks=resultBlocks({count:status(all.length+' 项'),list:
   (items||blank('没有匹配的来源','请更换关键词或分类。',btn('重置','sourceReset'),'SearchX'))+
-  (all.length>rt.page*26?`<div class="load-wrap">${btn('更多来源','nextSaved','','ChevronDown')}</div>`:''))}
+  (all.length>rt.page*26?`<div class="load-wrap">${btn('更多来源','nextSaved','','ChevronDown')}</div>`:'')},update)
+ if(update)return
+ return `<div class="double">${panel(section('校园资源目录',blocks.count),
+  `<div class="controls">${search('sourceQuery','查名称、栏目或域名',rt.query)}${select('sourceGenre',['全部分类',...categories],genre,'class="compact-select" aria-label="来源分类"')}</div>`+
+  blocks.list)}
   <aside class="stack">${panel(section('收录范围'),note('目录核对日期为 '+fullDate(campus.reviewed)+'。页面可达表示当时看到了公开内容，登录权限和实时状态需到原系统核验。')+note('校内资料、第三方站点和学生整理的指南分别保留原地址。消息页另有 '+(campus.feeds.length+1)+' 个公开栏目或目录的检查记录。')+`<div class="mini-actions">${btn('栏目检查记录','feedSources','','Rss')}${href('学生手册','campus/handbook','BookOpen','link')}</div>`)}
  ${panel(section('数据有误？'),note('可复制原始地址和错误描述，交给来源单位核对。这里不会代你发消息。')+`<div class="mini-actions">${btn('记一条反馈','postEdit','意见反馈','Pencil')}</div>`)}
  </aside></div>`
@@ -257,10 +264,7 @@ register({
   dialog('我的链接',section(link.title,star('link',link.id))+note(link.url,'preserve')+`<div class="mini-actions">${external('打开网页',link.url,'btn primary')}${btn('复制','copy',link.url,'Copy')}${btn('编辑','changeLink',id,'Pencil')}${ib('删除','deleteLink',id,'Trash2')}</div>`)
  },
  changeLink:id=>{close();editLink(id)},
- deleteLink:async id=>{
-  if(!await ask('删除这个链接？','收藏夹会同步移除这条链接。','删除',true))return
-  await commit({customLinks:db.customLinks.filter(l=>l.id!==id),favs:db.favs.filter(k=>k!=='link:'+id)});close();render()
- }
+ deleteLink:id=>removeRecord('customLinks',id,'删除这个链接？','收藏夹会同步移除这条链接。',{linked:'link:'+id})
 },{
  customLink:async(v,f)=>{
    if(!v.title.trim()||!safeURL(v.url))throw new Error('请填写名称和完整的网址。')
@@ -269,19 +273,10 @@ register({
  }
 },{
  globalQuery:(v,b,e)=>{if(e.isComposing)return;scope='全部';refreshResults()},
- savedQuery:v=>{rt.query=v;rt.page=1;render()},
- sourceQuery:v=>{rt.query=v;rt.page=1;render()}
+ savedQuery:v=>{rt.query=v;rt.page=1;savedPage(true)},
+ sourceQuery:v=>{rt.query=v;rt.page=1;sourcePage(true)}
 },{
  searchMail:(v,b)=>{includeMail=b.checked;scope='全部';refreshResults()},
  sourceGenre:v=>{rt.sourceGenre=v;rt.page=1;render()}
-})
-window.addEventListener('suat-fav',e=>{
- const {type,id,yes}=e.detail
- if(type==='news'){
-  const p=rt.feed.find(x=>x.id===id)
-  db.savedNews=db.savedNews.filter(x=>x.id!==id)
-  if(yes&&p)db.savedNews.unshift(p)
-  save('savedNews')
- }
 })
 

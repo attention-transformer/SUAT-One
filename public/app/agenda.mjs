@@ -1,4 +1,5 @@
 import {reveal} from './motion.mjs'
+import {termRange,termAdvice} from './terms.mjs'
 import {swipeWeeks} from './week-swipe.mjs'
 import {editSafely,applyAction,undoEvent} from './event-editor.mjs'
 import {db,rt,save,updateProfile,commit,checkpoint} from './state.mjs'
@@ -6,7 +7,7 @@ import {kinds,spotById,landmarks,guessSpot,building,colors,periods} from './data
 import {today,timeNow,hhmm,plus,validDate,validTime,shortDate,fullDate,weekStart,weekday,dayIndex,relative,id,cleanEvent,offset,eventTime,eventSort,scheduleOn,eventStart,eventEnd,hasOverlap,overlapping,duplicateKey,repeated,previewImport,min,freeTime} from './domain.mjs'
 import {$,$$,esc,attr,icon,btn,ib,href,more,did,blank,dialog,topModal,close,ask,toast,download,submit,form,field,input,area,select,check,reference,external,section,subnav,panel,note,hint,row,titlebar,mapButton,worldButton,render,go,emit,register,mount,eventRow,week,chooseDay,dayPager,status,picks} from './ui.mjs'
 import {toICS,csv} from './imports.mjs'
-export const tabs=[['agenda','日程'],['week','周课表'],['exams','考试'],['grades','成绩与绩点'],['rooms','教室'],['planner','培养与转专业'],['tools','学习工具']]
+export const tabs=[['agenda','日程'],['week','周课表'],['exams','考试'],['grades','成绩与绩点'],['rooms','教室与自习'],['planner','培养与转专业'],['tools','学习工具']]
 export const addBtn=(name='新建日程',kind='',cls='btn primary')=>btn(name,'new',kind,'Plus',cls)
 export const importBtn=(name='导入课表',mode='课程',cls='btn')=>btn(name,'import',mode,'FileUp',cls)
 const event=id=>db.events.find(e=>e.id===id)
@@ -181,18 +182,17 @@ function weekPage(){
  const mon=weekStart(rt.date),dates=Array.from({length:7},(_,i)=>plus(mon,i))
  const scope=rt.scope||'课表与考试'
  const rows=db.events.filter(e=>e.date>=mon&&e.date<=dates[6]&&(scope==='全部日程'||e.kind==='课程'||e.kind==='考试'))
- const start=validDate(db.profile.weekOne)?db.profile.weekOne:today()
- const term=mon<=db.profile.lastDate&&mon>=start?'第 '+(Math.floor(offset(mon,start)/7)+1)+' 周':''
+ const {week:weekNumber,phase}=termRange(db.profile,mon)
+ const term=weekNumber?'第 '+weekNumber+' 周':''
+ const context=term||(phase==='after'?'排课止于 '+db.profile.lastDate:phase==='before'?'排课始于 '+db.profile.weekOne:'请核对学期日期')
  const renderCourse=e=>`<button type="button" ${did('event',e.id)} class="class-block ${colors[e.kind]}"><small>${esc(eventTime(e))}</small><strong>${esc(e.title)}</strong>${e.location?`<span>${esc(e.location)}</span>`:''}${overlapping(e,rows).length?'<em>时间重叠</em>':''}</button>`
  const bands=[['全天',e=>!e.start],['上午',e=>e.start&&e.start<'12:00'],['下午',e=>e.start>='12:00'&&e.start<'18:00'],['晚上',e=>e.start>='18:00']]
  const table=`<div class="calendar-grid"><div class="week-title">${term||'时段'}</div>${dates.map(d=>`<button ${did('day',d)} data-date="${d}" aria-pressed="${d===rt.date}" class="week-title ${d===rt.date?'chosen':''}">${weekday(d)} <b>${Number(d.slice(8))}</b></button>`).join('')}
  ${bands.filter(([n,f])=>n!=='全天'||rows.some(f)).map(([name,f])=>`<span class="period-name">${name}</span>${dates.map(d=>{const set=rows.filter(e=>e.date===d&&f(e));return `<div data-date="${d}" class="week-cell ${d===rt.date?'chosen':''}">${set.map(renderCourse).join('')}${!set.length?ib(d+' '+name+'添加课程','newSlot',d+'|'+name,'Plus','cell-add'):''}</div>`}).join('')}`).join('')}</div>`
  const mobile='<div class="week-window"><div class="mobile-week">'+mobileWeek(rt.date)+'</div></div>'
  return panel(section(shortDate(mon)+' – '+shortDate(dates[6]),dayPager(rt.date,true)),
- `<div class="spread controls">${picks(['课表与考试','全部日程'],scope,'weekScope')}<div class="acts">${btn('学期设置','term','','Settings2','link')}${btn('导出','calendarExport','','Download','link')}</div></div>`+
- (!rows.length?hint('本周还没有符合条件的安排。可先导入教务表，或切换到有课的周。','CalendarDays'):'')+table+mobile+
- note('按开始时间分组，点开安排可查看地点与提醒。','fine desktop-week-tip')+
- (!term?note('这周不在已设置的学期内。请按学校最新校历核对周次和节次。','fine'):''))
+ `<div class="spread controls">${picks(['课表与考试','全部日程'],scope,'weekScope')}<div class="acts">${status(context,term?'slate':'gold')}${btn('学期设置','term','','Settings2','link')}${btn('导出','calendarExport','','Download','link')}</div></div>`+
+ table+mobile+note(rows.length?'按开始时间分组，点开安排可查看地点与提醒。':'本周没有符合条件的安排，可导入课表或点空白格添加。','fine desktop-week-tip'))
 }
 mount.study=()=>{
  const pane=$('.mobile-week')
@@ -221,7 +221,7 @@ export function study(renderExtra){
 function editTerm(){
  const p=db.profile
  const periods=p.periods.map(([s,e],i)=>`<div class="period-editor"><span>第 ${i+1} 节</span>${input('from'+i,s,'time',`required aria-label="第${i+1}节开始"`)}<span>至</span>${input('to'+i,e,'time',`required aria-label="第${i+1}节结束"`)}</div>`).join('')
- dialog('学期与节次',hint('预填时间取自旧项目 2026 年秋季主校区教务记录，最后排课日为 12 月 15 日。换学期后请按校历和个人课表核对。')+`<div class="references">${reference('w39')}${reference('w3958')}</div>`+form('termEditor',
+ dialog('学期与节次',hint(termAdvice(p))+`<div class="references">${reference('w39','external','查看学校最新校历')}${reference('w3958','external','2026 年秋季校历')}</div>`+form('termEditor',
  field('第一周周一',input('weekOne',p.weekOne,'date','required'))+field('排课截止日',input('lastDate',p.lastDate,'date','required'))+
  field('不排课的日期',area('exclusions',p.exclusions.join('\n'),'placeholder="每行一个日期，如 2026-10-01"'),'full')+
  `<details class="full"><summary>每天的节次时间</summary>${periods}</details>`+

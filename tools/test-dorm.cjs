@@ -41,10 +41,12 @@ async function test(ui){
  await top().locator('form[data-form=eventEditor]').waitFor()
  assert.equal(await top().locator('[name=lead]').inputValue(),'0')
  await close();await close()
+ await top().locator('[data-yes]').click()
+ await noDialog()
  await click('repairTicket');await fill('summary','演练故障');await fill('repairCode','AB12');await send('dormRepair')
  await top().locator('form[data-form=eventEditor]').waitFor()
  assert.match(await top().locator('[name=note]').inputValue(),/AB12/)
- await close();await close();await noDialog()
+ await close();await close();await top().locator('[data-yes]').click();await noDialog()
  assert.deepEqual(errors,[])
  console.log('Study windows, dining evidence, cent-accurate share, pickup and repair passed',width)
 }

@@ -204,7 +204,7 @@ button[aria-busy=true]>.icon{display:none}
  :is(.ib,.btn,.shortcut,.navlink):active:not(:disabled)>.icon{transform:scale(.92);transition-duration:40ms}
  .navlink[aria-current]::after,.tab[aria-current]::after{animation:select-line var(--dur-slide) var(--ease-out)}
  .navlink[aria-current]>.icon{transform:translateY(-1px)}
- .error:not([hidden]),.source-alert,.unread{animation:show-state var(--dur-micro) var(--ease-out)}
+ .fresh-row.checked .icon,.error:not([hidden]),.source-alert,.unread{animation:show-state var(--dur-micro) var(--ease-out)}
  dialog[open]{animation:arrive var(--dur-sheet) var(--ease-out) both}
  @supports (transition-behavior:allow-discrete){
   dialog,dialog::backdrop{
@@ -223,7 +223,19 @@ button[aria-busy=true]>.icon{display:none}
  }
  button[aria-busy=true]::before{animation:verify .7s linear infinite}
 }
-:where(button,a):active:not(:disabled){opacity:.78}
+[data-results]{display:contents}
+.arrival-time,.ledger-summary strong,.result-count,.summary-line b,.fresh-progress strong{font-variant-numeric:tabular-nums}
+@media(prefers-reduced-motion:no-preference){
+ .fresh-row .check span{transition:color var(--dur-micro) var(--ease-out)}
+}
+#pending-update{
+ position:fixed;z-index:var(--z-sticky);inset-block-start:calc(var(--bar-h) + var(--space-xs));
+ inset-inline:0;margin:auto;width:max-content;max-width:calc(100% - var(--space-xl));
+ display:flex;align-items:center;gap:var(--space-2xs);background:var(--canvas);
+ border:1px solid var(--color-rule);border-radius:var(--radius-pill);box-shadow:var(--shadow-card);
+ padding-inline:var(--space-sm) var(--space-2xs)
+}
+button:active:not(:disabled),a:active{opacity:.78}
 @keyframes select-line{from{transform:scaleX(.72);opacity:.5}}
 @keyframes show-state{from{opacity:.4}}
 @keyframes verify{to{transform:rotate(1turn)}}

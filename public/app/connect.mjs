@@ -43,7 +43,7 @@ function accountsView(){
 }
 function eduView(){
  const s=rt.school||{},visible=local()&&s.visible
- const state=s.busy?'正在处理':({ready:'可预览',waiting:'等待读取',login:'请在原站登录',error:'连接未完成',empty:'未找到表格'})[s.stage]||'未连接'
+ const state=s.busy?'正在处理':({ready:'可预览',waiting:'等待读取',login:'请在原站登录',error:'连接未完成',empty:'未读到数据',landing:'教务首页',selection:'核对学期',noRows:'学期课表为空'})[s.stage]||'未连接'
  const action=(name,key,ico,cls)=>btn(name,'academicAction',key,ico,cls,s.busy?'disabled':'')
  const list=s.records||[]
  if(window.SUAT_NATIVE){
@@ -56,7 +56,7 @@ function eduView(){
    `<div class="mini-actions">${btn('从文件导入','import',({grades:'成绩',exams:'考试',rooms:'教室'})[mode]||'课程','FileUp','btn')}${external('在浏览器打开',school,'link')}</div>`
  }
  return `<div class="spread">${section('学校统一身份认证')}${status(local()?state:'本机服务未连接',s.stage==='ready'?'jade':'slate')}</div>`+
- note('在学校原站完成登录，打开个人课表并选择学期。同步后可分别核对课表、考试和成绩。全校开课查询需要先打开对应结果。')+
+ (!visible?note('在学校原站完成登录，选择学期，分别核对课表、考试和成绩。查询教室排课时请先打开全校开课结果。'):'')+
  (s.note?hint(s.note,'Info',s.stage==='error'?'warn':''):'')+
  `<div class="mini-actions">${local()?action(visible?'回到教务窗口':'打开教务登录','open','ExternalLink',visible?'btn':'btn primary'):external('打开教务原站',school,'btn primary')}
  ${visible?action('同步课表、考试和成绩','sync','RefreshCw','btn primary')+action('读取已打开的表格','scan','FileUp','btn')+action('刷新教务页','reload','RefreshCw','link'):''}

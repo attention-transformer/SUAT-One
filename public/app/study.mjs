@@ -1,11 +1,13 @@
+import {removeRecord} from './removal.mjs'
 import {db,rt,commit,checkpoint,updateProfile,api} from './state.mjs'
 import {gradePoints,periods,landmarks,guessSpot,building,matches,refs,flat,places} from './data.mjs'
 import {today,plus,fullDate,shortDate,relative,when,weekday,validDate,validTime,weekStart,offset,min,id,cleanEvent,grade,gradeKey,planGrades,stats,targetGrade,regression,courseEvents,previewImport,eventSort,eventTime} from './domain.mjs'
 import {readFile,readRoomFiles,csv,tableRows} from './imports.mjs'
-import {$,$$,esc,icon,btn,ib,href,more,did,blank,dialog,close,topModal,toast,ask,section,panel,note,hint,row,reference,external,refsList,mapButton,worldButton,register,render,go,eventRow,status,picks,star,form,field,input,area,select,check,search,download,submit,showError,emit} from './ui.mjs'
+import {resultBlocks,$,$$,esc,icon,btn,ib,href,more,did,blank,dialog,close,topModal,toast,ask,section,panel,note,hint,row,reference,external,refsList,mapButton,worldButton,register,render,go,eventRow,status,picks,star,form,field,input,area,select,check,search,download,submit,showError,emit} from './ui.mjs'
 import {openEvent,importBtn,addEvents} from './agenda.mjs'
 import {schoolRecord,clearSchool} from './phone-school.mjs'
 import {compareClasses,compareScores,compareRoomData} from './academic-diff.mjs'
+import {termAdvice} from './terms.mjs'
 import {roomPage} from './rooms.mjs'
 import {placeName} from './room-query.mjs'
 import {planning,toolsPage} from './study-tools.mjs'
@@ -22,10 +24,17 @@ function importWindow(mode='课程'){
  field('数据类型',select('mode',uploadTypes,mode),'full')+
  `<div id="import-guide" class="full"></div>`+
  field('选择本机文件',input('file','','file','accept=".xlsx,.csv,.ics,.txt,.tsv" required'),'full','文件只在本机读取，单次不超过 25 MB。')+
- `<div id="term-settings" class="full">${note('全校开课文件必须核对第一周周一和截止日。停课日和节次可在学期设置中修改。')}
+ `<div id="term-settings" class="full"><div data-term-advice></div>${reference('w39','external','对照学校校历')}
  <div class="fields">${field('第一周周一',input('first',db.profile.weekOne,'date'))}${field('排课截止日',input('last',db.profile.lastDate,'date'))}</div>
  ${check('termVerified','我已按该学期校历核对周次与节次')}</div>`,'读取并预览',btn('下载空白模板','template',mode,'FileDown','link')),'editor')
+ const refreshRange=()=>{
+  const weekOne=$('[name=first]',el).value,lastDate=$('[name=last]',el).value
+  $('[data-term-advice]',el).innerHTML=note(termAdvice({weekOne,lastDate})+'停课日和节次可在学期设置中修改。','fine')
+  $('[name=termVerified]',el).checked=false
+ }
+ for(const node of $$('[name=first],[name=last],[name=file]',el))node.addEventListener('change',refreshRange)
  const update=()=>{
+  refreshRange()
   const m=$('select[name=mode]',el).value
   $('input[name=file]',el).multiple=m==='教室'
   $('#term-settings',el).hidden=!['教务','教室'].includes(m)
@@ -158,15 +167,18 @@ function gradeEditor(key){
  $('form',el).itemKey=g.id
  $('[name=letter]',el).onchange=e=>$('#manual-point',el).hidden=e.target.value!=='自填'
 }
-function gradePage(){
+function gradePage(update=false){
  const terms=unique(db.grades.map(g=>g.term||'未填学期'))
  const term=terms.includes(rt.gradeTerm)?rt.gradeTerm:'全部学期'
  const set=db.grades.filter(g=>term==='全部学期'||(g.term||'未填学期')===term)
  const s=credits(set),all=credits(db.grades),goal=+db.profile.goal
+ const blocks=resultBlocks({list:
+ (set.length?`<div class="summary-line"><span>加权绩点 <b>${s.gpa===null?'—':s.gpa.toFixed(2)}</b></span><span>获得学分 <b>${s.earned}</b></span><span>计入绩点的学分 <b>${s.weight}</b></span></div>
+ <div class="grade-table">${set.map(g=>`<button type="button" class="grade-row" ${did('newGrade',g.id)}><span class="rowtext"><strong>${esc(g.title)}</strong><span class="meta">${esc([g.term,g.category,g.omit?'未计入':''].filter(Boolean).join(' / '))}</span>${breakdown(g)?`<span class="meta grade-breakdown">${esc(breakdown(g))}</span>`:''}</span><span>${g.credits} 学分</span><span>${esc(gradeText(g.letter))}</span><b>${g.omit||g.points===null?'—':g.points.toFixed(1)}</b>${icon('ChevronRight',16)}</button>`).join('')}</div>`:blank('先录入一门成绩','可以从教务导出表读取等级、学分和课程绩点，或逐门填写。',btn('录入成绩','newGrade','','Plus','btn'),'ChartColumn'))},update)
+ if(update)return
  return `<div class="double"><div class="stack">${panel(section('成绩记录',btn('导入成绩','import','成绩','FileUp','link')+btn('导出表格','exportGrades','','Download','link')),
  `<div class="controls">${select('gradeTerm',['全部学期',...terms],term,'aria-label="按学期筛选" class="compact-select"')}${reference('portal','external','打开学校服务平台')}</div>`+
- (set.length?`<div class="summary-line"><span>加权绩点 <b>${s.gpa===null?'—':s.gpa.toFixed(2)}</b></span><span>获得学分 <b>${s.earned}</b></span><span>计入绩点的学分 <b>${s.weight}</b></span></div>
- <div class="grade-table">${set.map(g=>`<button type="button" class="grade-row" ${did('newGrade',g.id)}><span class="rowtext"><strong>${esc(g.title)}</strong><span class="meta">${esc([g.term,g.category,g.omit?'未计入':''].filter(Boolean).join(' / '))}</span>${breakdown(g)?`<span class="meta grade-breakdown">${esc(breakdown(g))}</span>`:''}</span><span>${g.credits} 学分</span><span>${esc(gradeText(g.letter))}</span><b>${g.omit||g.points===null?'—':g.points.toFixed(1)}</b>${icon('ChevronRight',16)}</button>`).join('')}</div>`:blank('先录入一门成绩','可以从教务导出表读取等级、学分和课程绩点，或逐门填写。',btn('录入成绩','newGrade','','Plus','btn'),'ChartColumn'))+
+ blocks.list+
  hint('仅计算本机记录。教务系统出分、补考、重修与官方学分认定请在学校系统确认。')+reference('book31','external','核对学生手册的 4.3 制换算表'))}
  ${panel(section('学分进度',btn('设置目标','creditGoal','','Pencil','link')),goal>0?`<div class="spread"><strong>${all.earned} / ${goal} 学分</strong><span>还差 ${Math.max(0,goal-all.earned).toFixed(2)} 学分</span></div><progress max="${goal}" value="${Math.min(all.earned,goal)}"></progress>`:note('按你的年级和培养方案设置毕业目标。完成总学分不等于满足各类别毕业条件。')+more('查看培养方案','study/planner'))}</div>
  <aside class="stack">${panel(section('绩点试算'),note('以全部已录入成绩为基准。')+form('whatIf',field('目标绩点',input('target','3.5','number','required min="0" max="4.3" step="0.01"'))+field('剩余计绩学分',input('remaining',20,'number','required step="0.1" min="0.1" max="999"')),'计算所需绩点')+'<div id="estimate" aria-live="polite"></div>')}
@@ -184,7 +196,7 @@ register({
    let result
    if(mode==='教室'){
      const source=roomTerm?'教务显示的学期为 '+roomTerm+'。':'未能识别教务学期。'
-     const calendar=calendarDates?'将采用同学期的教务日期对照，跳过没有对应日期的课次。':'将按本机校历换算，第 1 周周一为 '+opts.weekOne+'，排课截止 '+opts.lastDate+'。请核对周次和调课安排。'
+     const calendar=calendarDates?'将采用同学期的教务日期对照，跳过没有对应日期的课次。':'缺少对应的教务日期，将按本机校历换算。'+termAdvice(opts)
      if(!await ask('确认教务周次',source+calendar+'只统计已加载的 '+(files||1)+' 个开课页。','继续核对'))return
      const parsed=globalThis.CampusAcademicExport.parse(rows,{...opts,calendarDates})
      parsed.summary.files=files||1
@@ -254,7 +266,7 @@ register({
     toast('已导入 '+message.join('、'))
    }finally{b.disabled=false}
  },
- newGrade:gradeEditor,deleteGrade:async key=>{if(!await ask('删除成绩记录？','本机的学分与绩点将随之重算。','删除',true))return;await commit({grades:db.grades.filter(g=>g.id!==key)});close();render()},
+ newGrade:gradeEditor,deleteGrade:key=>removeRecord('grades',key,'删除成绩记录？','本机的学分与绩点将随之重算。'),
  exportGrades:()=>{if(!db.grades.length)return toast('当前没有成绩记录');download('个人成绩.csv',csv([['课程名称','学期','学分','等级','课程绩点','类别','是否排除','过程成绩','期中成绩','期末成绩','总评成绩'],...db.grades.map(g=>[g.title,g.term,g.credits,g.letter,g.points,g.category,g.omit?'是':'否',g.coursework,g.midterm,g.finalExam,g.overall])]),'text/csv;charset=utf-8')},
  creditGoal:()=>dialog('毕业学分目标',form('creditGoal',field('计划总学分',input('goal',db.profile.goal||'','number','min="0" max="500" step="0.01" required autofocus'),'full','填 0 可以取消目标。')),'compact'),
 },{
@@ -291,5 +303,5 @@ register({
   $('#estimate').innerHTML=hint(required>4.3?'所需平均绩点为 '+required.toFixed(3)+'，超过 4.3。请核对目标或剩余学分。':required<=0?'按这些学分计算，现有积分已足以达到目标。':'后续课程需平均达到 '+(Math.ceil((required-1e-9)*1000)/1000).toFixed(3)+'。','Calculator',required>4.3?'warn':'')
  },
 },{},{
- gradeTerm:term=>{rt.gradeTerm=term;render()}
+ gradeTerm:term=>{rt.gradeTerm=term;gradePage(true)}
 })

@@ -1,7 +1,7 @@
 import {rt,db,save,fav} from './state.mjs'
 import {places,placeById,building,evidence,refs,services,campus,matches} from './data.mjs'
 import {id,today,timeNow,plus,shortDate,fullDate,eventSort,eventEnd,validDate,validTime,offset} from './domain.mjs'
-import {$,$$,esc,icon,btn,ib,href,asset,more,did,blank,dialog,topModal,close,closeAll,ask,toast,copy,section,panel,note,hint,row,reference,external,refsList,register,render,go,status,showError,picks,star,form,field,input,area,select,check,search,download,submit,eventRow,emit,worldButton,mapButton} from './ui.mjs'
+import {resultBlocks,$,$$,esc,icon,btn,ib,href,asset,more,did,blank,dialog,topModal,close,closeAll,ask,toast,copy,section,panel,note,hint,row,reference,external,refsList,register,render,go,status,showError,picks,star,form,field,input,area,select,check,search,download,submit,eventRow,emit,worldButton,mapButton} from './ui.mjs'
 import {openEvent} from './agenda.mjs'
 import {directPlace,placeMode,scorePlace,facilityNotices} from './place-find.mjs'
 import {scanControls,reserveReminder} from './reserve-ui.mjs'
@@ -109,16 +109,18 @@ function directoryNote(){
   note('目录按用途收录，可能有同一楼宇的多项服务。条目数不能当作独立场馆的数量。','fine')+
   `<div class="mini-actions">${check('showModel','显示仅有模型线索的视点',rt.filters.model===true)}</div>`)
 }
-export function placesPage(){
+export function placesPage(update=false){
  const f=rt.filters,area=f.campus||'全部校区',category=f.placeCat||'全部',source=f.proof||'all'
  const all=f.model?places:verified
  const direct=rt.query?directPlace(rt.query):null
  const shown=all.filter(p=>(area==='全部校区'||p.campus===area)&&(category==='全部'||category===p.category)&&(source==='all'||p.evidence===source)&&(!f.favPlaces||fav('place',p.id))&&placeMode(p,f.placeMode)).map(p=>({p,rank:scorePlace(rt.query,p,direct)})).filter(r=>r.rank).sort((a,b)=>b.rank-a.rank).map(r=>r.p)
- const head=`<div class="controls place-filters">${search('campusQuery','搜场馆、楼栋、服务或房间',rt.query)}${select('placeCampus',categoryList,area,'aria-label="校区" class="compact-select"')}${select('placeProof',sources,source,'aria-label="来源类型" class="compact-select"')}</div>`+picks(categories,category,'placeCategory')+
- `<div class="spread list-marks">${note(shown.length+' 条记录')}${select('findByUse',[['all','全部用途'],['hours','有时段说明'],['book','有预约指引'],['phone','有咨询电话']],f.placeMode||'all','aria-label="查询条件" class="compact-select"')}${check('savedPlaces','只看收藏',f.favPlaces)}</div>`
  const results=shown.length?shown.slice(0,rt.page*18).map(rowFor).join('')+(shown.length>rt.page*18?`<div class="load-wrap">${btn('更多设施','expMore','','ChevronDown')}</div>`:''):blank('没有查到相关设施','可以更换关键词或放宽校区和来源条件。',btn('恢复全部','resetPlaces'),'SearchX')
+ const blocks=resultBlocks({list:results,count:note(shown.length+' 条记录')},update)
+ if(update)return
+ const head=`<div class="controls place-filters">${search('campusQuery','搜场馆、楼栋、服务或房间',rt.query)}${select('placeCampus',categoryList,area,'aria-label="校区" class="compact-select"')}${select('placeProof',sources,source,'aria-label="来源类型" class="compact-select"')}</div>`+picks(categories,category,'placeCategory')+
+ `<div class="spread list-marks">${blocks.count}${select('findByUse',[['all','全部用途'],['hours','有时段说明'],['book','有预约指引'],['phone','有咨询电话']],f.placeMode||'all','aria-label="查询条件" class="compact-select"')}${check('savedPlaces','只看收藏',f.favPlaces)}</div>`
  const booking=panel(section('预约与使用'),row('按时间查设施','查饭点、阅览和便民服务时段','chooseHours','','Clock')+row('体育场馆','前往体适能核对场次','sports','','Volleyball')+row('主图讨论间','预约规则与官方入口','facility','rooms','Presentation')+row('西丽讨论间','静音舱与预约说明','facility','xilirooms','BookOpen')+row('查教室排课','用导入的开课表筛选','go','study/rooms','School'))
- return `<div class="double"><div>${panel('',head+results,'directory-panel')}</div><aside class="stack">${booking}${directoryNote()}
+ return `<div class="double"><div>${panel('',head+blocks.list,'directory-panel')}</div><aside class="stack">${booking}${directoryNote()}
  ${panel(section('按场景找'),row('找餐厅与咖啡','参考个人到访记录','eat','','Utensils')+row('取快递与外卖','查柜点和驿站位置','showParcels','','Package')+row('查图书馆文印','校内网络与刷卡操作','service','print','Printer')+row('楼栋用途速查','按楼号找服务','facility','buildings','Building2')+row('AED 点位速查','2026 年 5 月记录，现场核对','facility','aed','HeartPulse'))}</aside></div>`
 }
 register({

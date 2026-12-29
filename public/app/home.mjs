@@ -24,7 +24,7 @@ export function weatherChip(){
  return `<button type="button" class="weather" ${did('weather')}>${icon(i,21)}<span>${n}</span><b>${Math.round(w.temperature_2m)}°</b><span class="vline"></span><span>光明区</span></button>`
 }
 const launchers={
- import:['导入课表','CalendarPlus','import','课程'],bus:['校园巴士','BusFront','go','campus/bus'],rooms:['查教室','School','go','study/rooms'],sports:['场馆预约','Volleyball','sports',''],library:['图书馆','BookOpen','facility','mainlib'],print:['自助文印','Printer','service','print'],pickup:['取快递','Package','service','parcel'],
+ import:['导入课表','CalendarPlus','import','课程'],bus:['校园巴士','BusFront','go','campus/bus'],rooms:['找教室','School','go','study/rooms'],sports:['场馆预约','Volleyball','sports',''],library:['图书馆','BookOpen','facility','mainlib'],print:['自助文印','Printer','service','print'],pickup:['取快递','Package','service','parcel'],
  grades:['查成绩','ChartColumn','go','study/grades'],exams:['考试','GraduationCap','go','study/exams'],timetable:['周课表','CalendarDays','go','study/week'],calendar:['校历','Calendar','term',''],map:['三维校园','Box','world','panorama'],power:['宿舍电费','Zap','service','power'],fix:['报修','Wrench','service','fix'],lunch:['找餐厅','Utensils','eat',''],mail:['校园邮箱','Mail','go','inbox/mail'],professors:['找导师','Users','go','explore/mentors'],fresh:['新生清单','Backpack','go','campus/fresh'],room:['讨论间','Presentation','facility','rooms'],ledger:['记一笔','Wallet','ledger',''],club:['找社团','Users','go','explore/clubs'],board:['同学互助','MessageCircle','go','explore/board'],papers:['查论文','Files','go','explore/papers'],free:['找空档','Timer','findTime',''],tools:['学习工具','Calculator','go','study/tools'],collection:['我的收藏','Bookmark','go','me/saved']
 }
 function shortcutList(){

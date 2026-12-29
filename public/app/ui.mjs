@@ -1,7 +1,7 @@
 import {releaseSheet,busyAfter} from './motion.mjs'
 import {anyDraft,hasDraft,watchDrafts} from './drafts.mjs'
 import icons from '../assets/icons.json' with {type:'json'}
-import {db,rt,save,toggle,fav,mark,retryStorage} from './state.mjs'
+import {db,rt,save,checkpoint,commit,toggle,fav,mark,retryStorage} from './state.mjs'
 import {refs,colors,spotById,building} from './data.mjs'
 import {today,weekday,dayIndex,weekStart,shortDate,plus,eventTime,eventEnd,eventStart,relative,scheduleOn,cst,validDate} from './domain.mjs'
 export const $=(sel,root=document)=>root.querySelector(sel)
@@ -46,6 +46,19 @@ export const subnav=(view,arr)=>`<nav class="subnav" aria-label="本页功能">$
 export const titlebar=(name,actions='',sub='')=>`<div class="page-heading titlebar"><div><h1>${esc(name)}</h1>${sub?note(sub):''}</div><div class="acts">${actions}</div></div>`
 export const section=(name,actions='',level='h2')=>`<div class="section"><${level}>${esc(name)}</${level}><div class="acts">${actions}</div></div>`
 export const blank=(heading,text='',action='',ico='CalendarDays')=>`<div class="blank">${icon(ico,30)}<h3>${esc(heading)}</h3>${text?note(text):''}${action?`<div class="acts">${action}</div>`:''}</div>`
+// Filtering should leave the live input, selection, and surrounding content alone.
+// Names identify the parts owned by the current page, never user-supplied selectors.
+export function resultBlocks(parts,update){
+ const html={}
+ for(const [name,value] of Object.entries(parts)){
+  if(!update)html[name]='<div data-results="'+name+'">'+value+'</div>'
+  else{
+   const host=$('#main [data-results="'+name+'"]')
+   if(host)host.innerHTML=value
+  }
+ }
+ return html
+}
 export const panel=(head,body,cls='')=>`<section class="panel ${cls}">${head}${body}</section>`
 export const row=(title,detail,action,id,ico='',suffix='',cls='')=>`<button type="button" class="row ${cls}" ${did(action,id)}>${icon(ico,21)}<span class="rowtext"><strong>${esc(title)}</strong>${detail?`<span class="meta">${esc(detail)}</span>`:''}</span>${suffix||icon('ChevronRight',17)}</button>`
 export const submit=(label='保存',ico='Check')=>`<button type="submit" class="btn primary">${icon(ico)}${esc(label)}</button>`
@@ -100,6 +113,10 @@ export function toast(text,kind='',action){
   el.className=''
   toastTimer=setTimeout(()=>{el.textContent=''},120)
  },action?8000:3600)
+}
+export function undoNotice(message,restore){
+ toast(message,'',{text:'撤销',act:'undoLocal'})
+ $('#announcer [data-act=undoLocal]').restore=restore
 }
 export function showError(error,form){
  const message=error?.message||String(error)
@@ -249,15 +266,38 @@ register({
  },
  day:d=>{if(!validDate(d)||rt.date===d)return;const previousDate=rt.date;rt.date=d;render({previousDate})},
  week:n=>handlers.day(plus(rt.date,Number(n))),
+ undoLocal:async(_,b)=>{
+   if(!b?.restore)return
+   b.disabled=true
+   try{await b.restore();toast('已撤销')}
+   finally{b.disabled=false}
+ },
  star:async(key,b)=>{
-   const i=key.indexOf(':'),{yes,written}=toggle(key.slice(0,i),key.slice(i+1))
+   const i=key.indexOf(':'),{yes,written,prior}=toggle(key.slice(0,i),key.slice(i+1))
+   const selected=rt.view==='me'&&rt.tab==='saved'
+   const rowIndex=selected?$$('#main [data-act=star],#main [data-act=removeSaved]').indexOf(b):-1
    for(const el of $$('[data-act="star"]').filter(e=>e.dataset.id===key)){
     const label=yes?'取消收藏':'收藏'
     el.classList.toggle('marked',yes);el.title=label;el.setAttribute('aria-label',label);el.setAttribute('aria-pressed',String(yes))
    }
    window.dispatchEvent(new CustomEvent('suat-fav',{detail:{type:key.slice(0,i),id:key.slice(i+1),yes}}))
-   if(await written&&db.favs.includes(key)===yes)toast(yes?'已存入收藏':'已取消收藏')
-   if(rt.view==='me'&&rt.tab==='saved')render()
+   if(!await written||db.favs.includes(key)!==yes)return
+   if(yes)toast('已存入收藏')
+   else{
+    const guard=checkpoint()
+    undoNotice('已取消收藏',async()=>{
+     await commit(prior,guard)
+     render()
+     if(rt.view==='me'&&rt.tab==='saved')$$('#main [data-act=star]').find(n=>n.dataset.id===key)?.focus({preventScroll:true})
+    })
+   }
+   if(selected&&rt.view==='me'&&rt.tab==='saved'){
+    render()
+    if(!topModal()&&rowIndex>=0){
+     const rows=$$('#main [data-act=star],#main [data-act=removeSaved]')
+     ;(rows[Math.min(rowIndex,rows.length-1)]||$('[name=savedQuery]'))?.focus({preventScroll:true})
+    }
+   }
  },
  copy:text=>copy(text)
 },{},{},{datepick:d=>handlers.day(d)})

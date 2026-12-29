@@ -1,3 +1,4 @@
+import {removeRecord} from './removal.mjs'
 import './dorm-ui.mjs'
 import {rt,db,commit,updateProfile} from './state.mjs'
 import {places,placeById,services,refs,matches} from './data.mjs'
@@ -75,14 +76,10 @@ register({
  },reviewPlace:reviewEditor,
  thisMonth:()=>{rt.ledgerMonth='';rt.page=1;render()},
  budget:()=>dialog('设置每月预算',form('budget',field('每月预算（元）',input('budget',db.profile.budget||'','number','min="0" max="10000000" step="0.01" inputmode="decimal" required autofocus'),'full','同一预算用于每个月，填 0 可关闭显示。')),'compact'),
- deleteBill:async key=>{
-  if(!await ask('删除这笔账目？','当月统计将重新计算。','删除',true))return
-  await commit({bills:db.bills.filter(b=>b.id!==key)});close();render();toast('已删除账目')
- },
- deleteRating:async key=>{
-  if(!await ask('删除到访记录？','本次评分和备注将从浏览器移除。','删除',true))return
-  const e=ratingById(key)
-  await commit({ratings:db.ratings.filter(b=>b.id!==key)});close();render();refreshRatings(e?.place)
+ deleteBill:key=>removeRecord('bills',key,'删除这笔账目？','当月统计将重新计算。'),
+ deleteRating:key=>{
+  const place=ratingById(key)?.place
+  return removeRecord('ratings',key,'删除到访记录？','本次评分和备注将从浏览器移除。',{after:()=>refreshRatings(place)})
  },
  allRatings:()=>dialog('到访记录','<div class="all-ratings">'+myRatings('',db.ratings.length)+'</div>'),
  exportBills:()=>download('生活账本_'+monthNow()+'.csv',csv([['日期','收支','类别','金额','备注'],...monthlyBills().map(b=>[b.date,b.income?'收入':'支出',b.type,b.amount.toFixed(2),b.note])]),'text/csv;charset=utf-8')

@@ -1,3 +1,4 @@
+import {removeRecord} from './removal.mjs'
 import {rt,db,commit} from './state.mjs'
 import {busLines,refs,matches} from './data.mjs'
 import {id,today,timeNow,min,plus,shortDate,fullDate,relative,validTime,validDate,parseTimetable,bestBus} from './domain.mjs'
@@ -102,9 +103,9 @@ register({
    if(!b||!b.times.includes(start))return
    openEvent({title:'校园巴士 '+b.line+' 线',kind:'出行',location:'瑶光区始发站',date:b.date,start,lead:10,place:'-',note:'自录时刻。'+(b.note||'出发前再核对当日班次。')})
  },
- deleteBus:async key=>{
-  const b=busRecord(key);if(!b||!await ask('删除该日时刻？',b.date+' 的 '+b.line+' 线时刻将被移除，已创建的日程会保留。','删除',true))return
-  await commit({bus:db.bus.filter(r=>r.id!==key)});render();toast('时刻已删除')
+ deleteBus:key=>{
+  const b=busRecord(key)
+  if(b)return removeRecord('bus',key,'删除该日时刻？',b.date+' 的 '+b.line+' 线时刻将被移除，已创建的日程会保留。')
  }
 },{
  busFind:(v,f)=>{routeRead(f);$('#live-bus')?.scrollIntoView({block:'nearest'})},

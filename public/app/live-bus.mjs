@@ -1,3 +1,4 @@
+import {reveal} from './motion.mjs'
 import {nearArrival,ageLimit} from './official-board.mjs'
 import {phoneBoard,phoneArrival} from './phone-board.mjs'
 import {hubBoards,hubArrival} from './sync-manager.mjs'
@@ -54,7 +55,8 @@ export function liveBusPanel(){
  return `<section id="live-bus" data-place="${p.key}" aria-label="实时站牌">
   <div class="spread board-line"><span>${icon('BusFront',18)} 实时站牌 · ${p.line.id} 线 · 第 ${p.index+1} 站</span>${btn('全线站序','showBusStops','','ChevronRight','link')}</div>
   <div class="arrival-heading"><strong>${esc(p.station)}</strong><span>下一站　${esc(p.line.stops[p.index+1])}</span></div>
-  <div role="status" aria-live="polite" aria-atomic="true" data-arrival>${statusBlock(p)}</div>
+  <div data-arrival>${statusBlock(p)}</div>
+  <span class="visually-hidden" role="status" aria-atomic="true" data-arrival-note></span>
   <div class="mini-actions board-links${enabled?' online':''}">${official}${enabled?'':external('交通在手',p.line.city,'external')}${btn(saved?'取消常用':'设为常用','pinBoard','','Bookmark','link')}${controls}</div>
   ${enabled&&!paused?`<div data-bus-alert data-state="${watch?.fired?'done':watch?.pref||''}">${reminder(p)}</div>`:''}
   ${note(enabled?(phoneBoard()&&!hubBoards()?'手机直接查看正式站牌，每 20 秒更新。仅在此页打开时查询。':'停留在本页时每 20 秒更新。未提供预计时间时，仅显示站牌状态。'):'可切换上车站，或打开全线站序选站。','fine')}
@@ -64,14 +66,25 @@ function update(){
  const p=current(),target=$('#live-bus')
  if(target?.dataset.place!==p.key)return
  const box=$('[data-arrival]',target),html=statusBlock(p)
- if(box.innerHTML!==html)box.innerHTML=html
+ if(box.innerHTML!==html){
+  const before=$('.arrival-time',box)?.textContent
+  box.innerHTML=html
+  const value=$('.arrival-time',box)
+  if(value&&value.textContent!==before)reveal(value)
+  const message=value?.textContent||box.textContent,notice=$('[data-arrival-note]',target)
+  if(notice.textContent!==message)notice.textContent=message
+ }
  const alertBox=$('[data-bus-alert]',target)
  if(alertBox&&alertBox.dataset.state!==(watch?.fired?'done':watch?.pref||'')){
   alertBox.dataset.state=watch?.fired?'done':watch?.pref||''
   alertBox.innerHTML=reminder(p)
  }
 }
-function plan(ms){clearTimeout(timer);timer=setTimeout(poll,Math.min(ms,30000))}
+function plan(ms){
+ clearTimeout(timer)
+ const remaining=last?.expires-Date.now()
+ timer=setTimeout(poll,Math.min(ms,remaining>0?remaining:30000,30000))
+ }
 function visible(){return rt.view==='campus'&&rt.tab==='bus'&&!document.hidden&&(!phoneBoard()||window.suatBoardShown!==false)&&!!$('#live-bus')}
 async function poll(){
  clearTimeout(timer)
@@ -86,6 +99,9 @@ async function poll(){
  }
  const token=rev
  busy=p.key;next=Date.now()+20000;update()
+ // Expiration is independent of network completion. Never hold a stale ETA
+ // while a stalled station request is still in flight.
+ if(recent(p,last))timer=setTimeout(()=>{if(visible()&&token===rev)update()},Math.max(1,last.expires-Date.now()))
  try{
   const input={line:p.line.id,index:p.index,source:p.source}
   const result=await (onDevice()&&rt.backend&&rt.boardAvailable?api('bus/arrival',input):hubBoards()?hubArrival(input):phoneArrival(input))
@@ -99,7 +115,7 @@ async function poll(){
   }
  }catch{if(token===rev)error='connection'}
  finally{
-  busy='';if(visible()&&!paused){update();plan(900)}
+  busy='';if(visible()&&!paused){update();plan(token===rev?900:0)}
  }
 }
 export function mountBus(){

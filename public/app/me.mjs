@@ -157,7 +157,7 @@ async function storage(){
   `<div class="mini-actions">${protectedData?status('浏览器已允许持久存储','jade'):navigator.storage?.persist?btn('申请持久存储','persistLocal','','Database'):''}${btn('导出备份','backup','','Download')}</div>`+
   section('本机邮件')+note('清理浏览器记录不会关闭本机服务、移除企业微信绑定、邮箱直连授权或服务端缓存。请在消息中心单独管理。')+
   `<div class="mini-actions">${href('邮箱与同步设置','inbox/mail','Mail','btn')}</div>`+
-  section('清理当前浏览器')+note('删除本机日程、成绩、导入邮件、设置和个人记录，停止当前页的文件夹同步。不能撤销。')+
+  section('清理当前浏览器')+note('本机有 '+db.events.length+' 条日程、'+db.grades.length+' 门成绩、'+db.importedMail.length+' 封导入邮件和 '+db.favs.length+' 条收藏。清理会一并移除偏好和其他个人记录，并停止当前页的文件夹同步。此操作无法撤销。')+
   `<div class="mini-actions">${btn('先导出备份','backup','','Download')}${btn('清除浏览器内的数据','clearLocal','','Trash2','text-danger')}</div>`)
 }
 function help(){

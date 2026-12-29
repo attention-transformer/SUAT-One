@@ -75,6 +75,7 @@ async function session(base){
   }
   await go('study/week?link=education')
   await choose('academicAction','open')
+  if(fromHome)await top().getByText('教务首页',{exact:true}).waitFor()
   await choose('academicAction','sync')
   assert.equal(log.length,1,'no personal pages before consent')
   await yes()

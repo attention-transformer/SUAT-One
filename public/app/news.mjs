@@ -1,8 +1,8 @@
 import {followsItem,cleanFollows,followable,soon,freshMatches} from './news-focus.mjs'
 import {db,rt,save,commit,api,refresh,mark} from './state.mjs'
-import {campus,refs,matches,flat,places} from './data.mjs'
+import {campus,refs,matches,matcher,flat,places} from './data.mjs'
 import {today,fullDate,validDate,shortDate,relative,when,offset,id} from './domain.mjs'
-import {$,$$,esc,icon,btn,ib,href,more,did,blank,dialog,close,toast,ask,section,panel,note,hint,row,reference,external,refsList,register,render,go,status,picks,star,form,field,input,area,select,check,search,download,submit,showError,emit,titlebar,subnav} from './ui.mjs'
+import {resultBlocks,$,$$,esc,icon,btn,ib,href,more,did,blank,dialog,close,toast,ask,section,panel,note,hint,row,reference,external,refsList,register,render,go,status,picks,star,form,field,input,area,select,check,search,download,submit,showError,emit,titlebar,subnav} from './ui.mjs'
 import {headline,interested} from './home.mjs'
 import {captureButton} from './capture.mjs'
 import {isOriginal} from './mp-issues.mjs'
@@ -64,32 +64,39 @@ function upcoming(rows){
   return `<div class="story-row"><button class="news-main" type="button" ${did('news',n.id)}><span class="rowtext"><span class="meta">${esc(label)} ${esc(time)}　${esc(kind)}</span><strong>${esc(n.title)}</strong></span></button>${own?ib('查看日程','event',own.id,'CalendarCheck'):ib('添加提醒','newsEvent',n.id,'CalendarPlus')}</div>`
  }).join('')+note('简报相关日期可能是活动结束日。点击标题核对原文，添加时可以调整日期。','fine'))
 }
-function newsPage(){
+function newsPage(update=false){
  const tab=rt.tab,sub=tab==='subscriptions',brief=tab==='briefs',q=rt.newsQuery||''
  const type=brief?rt.briefType||'全部':sub?'全部':rt.newsFilter
  const origin=tab==='news'&&(sources.find(s=>s.id===rt.newsSource)||rt.mpSelection&&rt.mpSelection.id===rt.newsSource&&rt.mpSelection)
+ const read=rt.newsDate==='还未读'?new Set(db.read):null
+ const match=matcher(q),day=today()
  const rows=rt.feed.filter(n=>
  (!origin||fromSource(n,origin.id))&&
  (!sub||interested(n))&&
  (brief?n.group==='简报'&&(type==='全部'||(type==='周报'?n.weekly:!n.weekly)):type==='全部'||n.group===type)&&
- (rt.newsDate!=='即将举行'||n.event>=today())&&
- (rt.newsDate!=='近 7 天'||(n.date||n.observed)&&offset(today(),n.date||n.observed)>=0&&offset(today(),n.date||n.observed)<7)&&
- (rt.newsDate!=='还未读'||!db.read.includes('news:'+n.id))&&
- (rt.newsDate!=='近 30 天'||(n.date||n.observed)&&offset(today(),n.date||n.observed)>=0&&offset(today(),n.date||n.observed)<30)&&
- (!q||matches(q,n.title,n.location,n.sourceName,n.accountName||'',n.group)))
+ (rt.newsDate!=='即将举行'||n.event>=day)&&
+ (rt.newsDate!=='近 7 天'||(n.date||n.observed)&&offset(day,n.date||n.observed)>=0&&offset(day,n.date||n.observed)<7)&&
+ (rt.newsDate!=='还未读'||!read.has('news:'+n.id))&&
+ (rt.newsDate!=='近 30 天'||(n.date||n.observed)&&offset(day,n.date||n.observed)>=0&&offset(day,n.date||n.observed)<30)&&
+ (!q||match(n.title,n.location,n.sourceName,n.accountName||'',n.group)))
+ const blocks=resultBlocks({
+  upcoming:brief?'':upcoming(rows),
+  list:`<div class="result-count spread">${note('共 '+rows.length+' 条','fine')}${(q||rt.newsDate!=='所有日期'||type!=='全部')?btn('清除筛选','resetNews','','X','link'):''}</div>`+
+    (rows.length?rows.slice(0,rt.newsLimit).map(n=>headline(n,!brief)).join('')+(rows.length>rt.newsLimit?btn('再看 '+Math.min(25,rows.length-rt.newsLimit)+' 条','moreNews','','ChevronDown','link'):''):sub?blank('还没有匹配的消息','设置感兴趣的学院、项目或关键词，匹配时会收进这里。',btn('管理关注','interests','','Plus'),'Bookmark'):blank('没有匹配的条目','试试另一个词或放宽日期范围。',btn('清空筛选','resetNews'),'Search'))
+ },update)
+ if(update)return
  const feed=panel('',(origin?`<div class="spread source-limit"><strong>${esc(origin.title)}</strong>${btn('查看全部来源','resetNews','','X','link')}</div>${origin.id==='originals'?note('包括学校各栏目链接和已收录的公众号原文。页面标明转载栏目，作者以微信原文为准。','fine'):''}`:'')+`<div class="controls">${search('newsQuery','搜索标题、来源或活动地点',q)}${select('newsAge',brief?['所有日期','近 7 天','近 30 天','还未读']:['所有日期','近 7 天','近 30 天','即将举行','还未读'],rt.newsDate,'aria-label="筛选日期" class="compact-select"')}</div>`+
   (sub?'':picks(brief?['全部','日报','周报']:categories,type,brief?'briefType':'newsKind'))+
-  `<div class="result-count spread">${note('共 '+rows.length+' 条','fine')}${(q||rt.newsDate!=='所有日期'||type!=='全部')?btn('清除筛选','resetNews','','X','link'):''}</div>`+
-  (rows.length?rows.slice(0,rt.newsLimit).map(n=>headline(n,!brief)).join('')+(rows.length>rt.newsLimit?btn('再看 '+Math.min(25,rows.length-rt.newsLimit)+' 条','moreNews','','ChevronDown','link'):''):sub?blank('还没有匹配的消息','设置感兴趣的学院、项目或关键词，匹配时会收进这里。',btn('管理关注','interests','','Plus'),'Bookmark'):blank('没有匹配的条目','试试另一个词或放宽日期范围。',btn('清空筛选','resetNews'),'Search')))
+  blocks.list)
  const following=cleanFollows(db.profile.followed)
- const right=`<aside class="stack">${brief?'':upcoming(rows)}${brief?panel(section('万事通团队'),note('这里收录学生手册站点公开发布的简报目录和原文入口。日期会有空缺，公众号文章可能需要在微信中打开。')+refsList(['daily','weekly','handbook'])+btn('查看公众号','matrix','','MessageCircle','link')):panel(section('我的关注',btn('管理','interests','','SlidersHorizontal','link')),db.profile.interests.length||following.length?`${following.length?note('已关注 '+following.length+' 个来源','fine'):''}<div class="keywords">${db.profile.interests.map(w=>btn(w,'wordNews',w,'','pick')).join('')}</div>`:note('选几个关键词，优先找到与你有关的活动和通知。'))}
+ const right=`<aside class="stack">${blocks.upcoming}${brief?panel(section('万事通团队'),note('这里收录学生手册站点公开发布的简报目录和原文入口。日期会有空缺，公众号文章可能需要在微信中打开。')+refsList(['daily','weekly','handbook'])+btn('查看公众号','matrix','','MessageCircle','link')):panel(section('我的关注',btn('管理','interests','','SlidersHorizontal','link')),db.profile.interests.length||following.length?`${following.length?note('已关注 '+following.length+' 个来源','fine'):''}<div class="keywords">${db.profile.interests.map(w=>btn(w,'wordNews',w,'','pick')).join('')}</div>`:note('选几个关键词，优先找到与你有关的活动和通知。'))}
  ${panel(section('消息来源'),feedStatus()+note((directNews()?db.phoneAuto?'手机在前台时每 6 小时检查一次。':'可用手机直接更新，建议连接无线网络。':rt.backend?'本机服务每 6 小时更新公开目录。':'')+'活动按活动日排列，其他内容按来源日期排列。','fine'))}
  ${panel(section('原站入口'),refsList(['w112','l9','w47','w1916','w328','g9']))}</aside>`
  return (brief?mpPanel()+mpDigests():'')+`<div class="double">${feed}${right}</div>`
 }
 export function news(){
  if(rt.tab==='briefs'&&rt.newsDate==='即将举行')rt.newsDate='所有日期'
- const controls=rt.tab==='mail'?reference('email','link','学校邮箱官网'):rt.tab==='todos'?href('打开收件箱','inbox/mail','Mail','btn'):(rt.tab==='news'?captureButton():'')+digestButton()+(rt.tab==='subscriptions'?btn('管理关注','interests','','SlidersHorizontal','btn'):'')
+ const controls=rt.tab==='mail'?(rt.backend?reference('email','link','学校邮箱官网'):''):rt.tab==='todos'?href('打开收件箱','inbox/mail','Mail','btn'):(rt.tab==='news'?captureButton():'')+digestButton()+(rt.tab==='subscriptions'?btn('管理关注','interests','','SlidersHorizontal','btn'):'')
  return titlebar('消息中心',controls)+subnav('inbox',newsTabs)+(rt.tab==='mail'?mailInbox():rt.tab==='todos'?mailTasks():newsPage())
 }
 function retryButton(){
@@ -211,7 +218,7 @@ register({
    await commit({profile,alertedNews:rt.feed.filter(n=>followsItem(n,profile)).map(x=>x.id)})
    close();render();toast('关注已更新')
  }
-},{newsQuery:v=>{rt.newsQuery=v;rt.newsLimit=25;render()}},{newsAge:v=>{rt.newsDate=v;rt.newsLimit=25;render()}})
+},{newsQuery:v=>{rt.newsQuery=v;rt.newsLimit=25;newsPage(true)}},{newsAge:v=>{rt.newsDate=v;rt.newsLimit=25;newsPage(true)}})
 window.addEventListener('suat-data',e=>{
  if(!['sync','connect','shared'].includes(e.detail)||!db.profile.newsAlert||!db.profile.interests.length&&!db.profile.followed?.length)return
  const recent=freshMatches(rt.feed,db.profile,db.alertedNews)

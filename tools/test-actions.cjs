@@ -69,8 +69,10 @@ async function exercise(ui,create){
      el.dispatchEvent(touch('touchstart',at(x)))
      el.dispatchEvent(touch('touchend',at(y)))
    },[a,b])
-   await swipe(270,80);assert.notEqual(await date.inputValue(),old)
-   await swipe(80,270);assert.equal(await date.inputValue(),old)
+   const weekAhead=new Date(Date.parse(old)+7*86400000).toISOString().slice(0,10)
+   const changed=target=>p.waitForFunction(d=>document.querySelector('[name=datepick]').value===d,target,{timeout:1500})
+   await swipe(270,80);await changed(weekAhead);assert.equal(await date.inputValue(),weekAhead)
+   await swipe(80,270);await changed(old);assert.equal(await date.inputValue(),old)
   }
   await go('study/exams');await runCsv('考试','考试科目,考试时间,考试地点,座位号,学期\n大学外语,'+day(7)+' 09:00-11:00,图书馆,08,当前学期\n程序设计,'+day(77)+' 09:00-11:00,图书馆,12,下一学期')
   await change('examTerm','当前学期',p);await expect('main',/大学外语/);assert.doesNotMatch(await p.locator('main').innerText(),/程序设计/)

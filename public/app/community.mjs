@@ -1,10 +1,11 @@
+import {removeRecord} from './removal.mjs'
 import QRCode from 'qrcode'
 import {imageCode} from './qr-read.mjs'
 import {db,rt,commit} from './state.mjs'
 import {postTypes,cleanPost,asCode,fromCode,newPost,postStatus,asText} from './post.mjs'
 import {today,plus,validDate,id,offset,when,shortDate,fullDate,relative} from './domain.mjs'
 import {matches,guessSpot} from './data.mjs'
-import {$,$$,esc,icon,btn,ib,href,more,did,blank,dialog,topModal,close,ask,toast,copy,section,panel,note,hint,row,external,register,render,go,status,picks,form,field,input,area,select,check,search,download,submit,safeURL,mapButton,emit} from './ui.mjs'
+import {resultBlocks,$,$$,esc,icon,btn,ib,href,more,did,blank,dialog,topModal,close,ask,toast,copy,section,panel,note,hint,row,external,register,render,go,status,picks,form,field,input,area,select,check,search,download,submit,safeURL,mapButton,emit} from './ui.mjs'
 import {openEvent} from './agenda.mjs'
 const icons=['BookOpen','Volleyball','Car','Users','Search','ShoppingBag','HeartHandshake','Flag','MessageCircle']
 const getPost=key=>db.board.find(p=>p.id===key)
@@ -19,7 +20,7 @@ function preview(p,full=true){
  <dt>有效至</dt><dd>${esc(fullDate(p.expires))}</dd>
  ${p.contact?`<dt>联系</dt><dd>${esc(p.contact)}</dd>`:''}${full?`<dt>来源</dt><dd>${p.own?'我创建的':'同学分享，身份未核验'}</dd>`:''}</dl>`
 }
-export function boardPage(){
+export function boardPage(update=false){
  const filter=rt.boardState||states[0],type=rt.boardType||'全部类型'
  const list=db.board.filter(p=>{
    if(!matches(rt.query,p.title,p.text,p.location,p.type))return false
@@ -28,11 +29,14 @@ export function boardPage(){
    return filter===postStatus(p)
  })
  const activeList=db.board.filter(active)
+ const blocks=resultBlocks({list:
+  (list.length?list.slice(0,rt.page*20).map(p=>row(p.title,[p.type,details(p),p.own?'我写的':'同学分享'].filter(Boolean).join('　'),'post',p.id,icons[postTypes.indexOf(p.type)],status(active(p)?'至 '+shortDate(p.expires):postStatus(p),active(p)?'jade':''))).join('')+
+  (list.length>rt.page*20?btn('查看更多','expMore','','ChevronDown','link'):''):blank(db.board.length?'没有匹配的互助信息':'从一条组队邀请开始',db.board.length?'试试切换类型或查看已过期的信息。':'可以约球、组学习小组，也可以导入同学发来的分享码或图片。',db.board.length?btn('重置筛选','postReset'):btn('写一条邀请','postEdit','学习搭子','Pencil'),'HeartHandshake'))},update)
+ if(update)return
  return `<div class="double"><div class="stack">${panel(section('我的互助信息',btn('新建','postEdit','','Plus','btn primary')+btn('接收','postReceive','','QrCode')),
   `<div class="controls">${search('boardQuery','搜索标题、内容或地点',rt.query)}${select('boardType',['全部类型',...postTypes],type,'aria-label="互助类型" class="compact-select"')}</div>`+
   picks(states,filter,'postState')+
-  (list.length?list.slice(0,rt.page*20).map(p=>row(p.title,[p.type,details(p),p.own?'我写的':'同学分享'].filter(Boolean).join('　'),'post',p.id,icons[postTypes.indexOf(p.type)],status(active(p)?'至 '+shortDate(p.expires):postStatus(p),active(p)?'jade':''))).join('')+
-  (list.length>rt.page*20?btn('查看更多','expMore','','ChevronDown','link'):''):blank(db.board.length?'没有匹配的互助信息':'从一条组队邀请开始',db.board.length?'试试切换类型或查看已过期的信息。':'可以约球、组学习小组，也可以导入同学发来的分享码或图片。',db.board.length?btn('重置筛选','postReset'):btn('写一条邀请','postEdit','学习搭子','Pencil'),'HeartHandshake')))}
+  blocks.list)}
  </div><aside class="stack">${panel(section('怎样和同学分享'),note('新建后预览内容，选择复制文字、分享码或保存二维码。由你自己发送给对方。')+note('对方在「接收」中粘贴分享码或选择图片，确认后存入本机。')+hint(safety,'Lock'))}
  ${panel(section('接下来'),activeList.filter(p=>p.date&&p.date>=today()).sort((a,b)=>a.date.localeCompare(b.date)).slice(0,5).map(p=>row(p.title,details(p),'post',p.id,'CalendarDays')).join('')||note('有具体日期的邀请将显示在这里。'))}</aside></div>`
 }
@@ -80,9 +84,11 @@ export function trackList(limit=4,full=false){
  if(!all.length)return full?blank(db.applications.length?'没有匹配的记录':'有感兴趣的机会吗？','从导师、论文或活动详情里加入跟进，也可自己添加。',btn('新建跟进','trackLead','','Plus'),'Flag'):note('从导师、论文或活动详情添加跟进，记录申请进度和截止日期。')
  return all.slice(0,limit).map(t=>row(t.title,[t.type,t.date&&fullDate(t.date)].filter(Boolean).join('　'),'leadDetail',t.id,'Flag',status(!finished(t)&&t.date&&t.date<today()?'已过期':t.stage,finished(t)?'':t.date&&t.date<today()?'red':'jade'))).join('')
 }
-export function trailPage(){
+export function trailPage(update=false){
+ const blocks=resultBlocks({list:trackList(5000,true)},update)
+ if(update)return
  return `<div class="double">${panel(section('申请与阅读记录',btn('新建跟进','trackLead','','Plus','btn primary')),
- `<div class="controls">${search('leadQuery','搜索名称、类型或笔记',rt.query)}</div>`+picks(['全部',...progressTypes],rt.progress||'全部','filterLeads')+trackList(5000,true))}
+ `<div class="controls">${search('leadQuery','搜索名称、类型或笔记',rt.query)}</div>`+picks(['全部',...progressTypes],rt.progress||'全部','filterLeads')+blocks.list)}
  <aside class="stack">${panel(section('个人进度'),`<dl class="facts">${progressTypes.map(s=>`<dt>${s}</dt><dd>${db.applications.filter(t=>t.stage===s).length} 项</dd>`).join('')}</dl>`+hint('进度和笔记仅保存于本机。提交申请、联系老师或报名需通过对应的正式渠道。','Lock'))}</aside></div>`
 }
 export function editLead(seed={}){
@@ -119,20 +125,14 @@ register({
  postUpdate:key=>{close();editPost(key)},
  postEnd:key=>changePost(key,'done'),
  postHide:key=>changePost(key,'hidden'),
- postRemove:async key=>{
-  if(!await ask('删除这条信息？','只会删除本机的副本。已分享的图片、文字和日程不受影响。','删除',true))return
-  await commit({board:db.board.filter(p=>p.id!==key)});close();render();toast('已删除')
- },
+ postRemove:key=>removeRecord('board',key,'删除这条信息？','只会删除本机的副本。已分享的图片、文字和日程不受影响。'),
  trackLead:key=>editLead(tracking(key)||{}),leadDetail,updateLead:key=>{close();editLead(tracking(key))},
  filterLeads:v=>{rt.progress=v;render()},
  leadEvent:key=>{
   const t=tracking(key);if(!t)return
   openEvent({title:'跟进 '+t.title.slice(0,204),date:t.date||today(),kind:'待办',note:t.note,url:t.url,source:'我的跟进'})
  },
- deleteLead:async key=>{
-  if(!await ask('删除这条记录？','相关日程会保留。','删除',true))return
-  await commit({applications:db.applications.filter(p=>p.id!==key)});close();render();toast('记录已删除')
- }
+ deleteLead:key=>removeRecord('applications',key,'删除这条记录？','相关日程会保留。')
 },{
  editPost:async(v,f)=>{
   const item=newPost(v),prior=getPost(v.postId)
@@ -167,8 +167,8 @@ register({
   await commit({applications:prior?db.applications.map(p=>p===prior?{...p,...t}:p):[{...t,id:id()},...db.applications]});f.closest('dialog').close();render();toast('已存入我的跟进','',{text:'查看',act:'go',id:'explore/trail'})
  }
 },{
- boardQuery:v=>{rt.query=v;rt.page=1;render()},
- leadQuery:v=>{rt.query=v;render()}
+ boardQuery:v=>{rt.query=v;rt.page=1;boardPage(true)},
+ leadQuery:v=>{rt.query=v;trailPage(true)}
 },{boardType:v=>{rt.boardType=v;rt.page=1;render()},date:(v,el)=>{
  if(el.form?.dataset.form==='editPost'&&validDate(v)){
    const ex=el.form.elements.namedItem('expires')

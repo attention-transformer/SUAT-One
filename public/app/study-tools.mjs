@@ -1,3 +1,4 @@
+import {removeRecord} from './removal.mjs'
 import {db,rt,commit} from './state.mjs'
 import {refs,campus,flat} from './data.mjs'
 import {today,validDate,fullDate,when,offset,regression,stats,id} from './domain.mjs'
@@ -75,7 +76,7 @@ register({
  trackDone:async key=>{await commit({tracks:db.tracks.map(t=>t.id===key?{...t,done:!t.done}:t)});render()},
  trackShow:key=>{const t=db.tracks.find(t=>t.id===key);dialog(t.title,note((t.date||'日期待定')+'　'+(t.done?'已完成':'进行中'))+`<p class="prose">${esc(t.note)}</p><div class="mini-actions">${btn('加入日程','trackEvent',key,'CalendarPlus')}${btn('删除','dropTrack',key,'Trash2','text-danger')}</div>`)},
  trackEvent:key=>{const t=db.tracks.find(t=>t.id===key);openEvent({title:t.title,date:t.date||today(),note:t.note,kind:'待办'})},
- dropTrack:async key=>{if(!await ask('删除目标？','已加入的日程会保留。','删除',true))return;await commit({tracks:db.tracks.filter(x=>x.id!==key)});close();render()},
+ dropTrack:key=>removeRecord('tracks',key,'删除目标？','已加入的日程会保留。'),
  focusGo:()=>{
   if(focus.until){focus.left=remaining();focus.until=0;clearInterval(focus.interval)}
   else{
@@ -95,9 +96,15 @@ register({
  focusSize:n=>{focus.size=Number(n);emit('focusReset')},
  async saveFit(){if(!lastExperiment)return;await commit({experiments:[lastExperiment,...db.experiments.filter(e=>e.id!==lastExperiment.id)]});toast('已存入实验记录')},
  fitExport:()=>{const e=lastExperiment;if(!e)return;download('拟合与残差.csv',csv([[e.x,e.y,'拟合值','残差'],...e.data.map(([x,y])=>[x,y,e.s.slope*x+e.s.intercept,y-e.s.slope*x-e.s.intercept])]),'text/csv;charset=utf-8')},
- experiments:()=>dialog('已存实验',db.experiments.length?db.experiments.map(e=>`<div class="item-flex">${row(e.title,e.data.length+' 组数据','loadFit',e.id,'ChartLine')}${ib('删除实验','dropFit',e.id,'Trash2')}</div>`).join(''):blank('尚无实验记录','拟合后选择“保存实验”。','','ChartLine')),
+ experiments:()=>dialog('已存实验',db.experiments.length?db.experiments.map(e=>`<div class="item-flex">${row(e.title,e.data.length+' 组数据','loadFit',e.id,'ChartLine')}${ib('删除实验','dropFit',e.id,'Trash2')}</div>`).join(''):blank('尚无实验记录','拟合后选择“保存实验”。','','ChartLine'),'experiment-list'),
  loadFit:key=>{const e=db.experiments.find(t=>t.id===key),f=$('[data-form=fit]');close();for(const k of ['title','x','y','xy'])f.elements[k].value=e[k];showFit(e);lastExperiment.id=e.id},
- dropFit:async key=>{if(await ask('删除实验记录？','原始实验输入和拟合结果将一并移除。','删除',true)){await commit({experiments:db.experiments.filter(t=>t.id!==key)});close();emit('experiments')}}
+ dropFit:key=>removeRecord('experiments',key,'删除实验记录？','原始实验输入和拟合结果将一并移除。',{repaint:false,after:undo=>{
+  if(undo){
+   if(!$('dialog[open].experiment-list'))return
+   close()
+  }
+  emit('experiments')
+ }})
 },{
  selfCheck:(v,f,fd)=>{
   const claims=tracks[rt.track||0][4],checks=fd.getAll('met'),missing=claims.filter((_,i)=>!checks.includes(String(i)))

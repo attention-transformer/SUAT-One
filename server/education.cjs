@@ -4,6 +4,7 @@
 const {officialWindow,official,homes}=require('./official.cjs')
 const {courseGrid,readCoursePage}=require('./term-grid.cjs')
 const site='jw.suat-sz.edu.cn'
+const landing=url=>official(url,site)&&/^\/(?:home\/?$|student\/(?:home|index)(?:\/|$))/.test(new URL(url).pathname)
 const modes=['courses','exams','grades','rooms']
 const {heads,plain,visibleTables,keepHeader,cleanTable,mergeTables,roomBundle}=require('./academic-tables.cjs')
 const first=(...v)=>v.map(x=>plain(x)).find(Boolean)||''
@@ -114,12 +115,7 @@ function educationService({base,change=()=>{},clock=Date.now,browser}){
   const before=epoch
   // The school can finish SSO at /home/ even for a deep link. Only use that
   // exact landing page to open the standard read-only destinations.
-  if(!pages.some(p=>p.frames().some(f=>{
-   const u=f.url()
-   if(!official(u,site))return false
-   const pathname=new URL(u).pathname
-   return modeFor(u)||/^\/home\/?$/.test(pathname)||/^\/student\/(home|index)(\/|$)/.test(pathname)
-  })))return false
+  if(!pages.some(p=>p.frames().some(f=>modeFor(f.url())||landing(f.url()))))return false
   for(const name of ['courses','exams','grades']){
    if(stopping||!started||!client.active()||before!==epoch)return false
    if(pages.some(p=>p.frames().some(f=>modeFor(f.url())===name)))continue
@@ -129,7 +125,7 @@ function educationService({base,change=()=>{},clock=Date.now,browser}){
   return before===epoch
  }
  async function scan(withCalendar=false){
-  let n=0,tables=0,login=false,pages=client.pages().slice(-12)
+  let n=0,tables=0,home=false,courseIssue='',login=false,pages=client.pages().slice(-12)
   const problems=[],roomPages=[],semesters=[]
   const pending=new Map()
   const add=(mode,rows,via,warnings=[])=>{
@@ -144,6 +140,7 @@ function educationService({base,change=()=>{},clock=Date.now,browser}){
       const u=frame.url()
       if(!official(u,site)){if(frame===page.mainFrame()&&/^https:/.test(u))login=true;continue}
       if(/\/(login|sso|signin)(\/|$)/i.test(new URL(u).pathname)){login=true;continue}
+      if(landing(u)){home=true;continue}
       let mode=modeFor(u)
       if(mode&&frame.locator&&await frame.locator('input[type=password]:visible').count().catch(()=>0)){login=true;continue}
       if(!mode&&/^\/student\/for-std\//.test(new URL(u).pathname)){
@@ -158,6 +155,7 @@ function educationService({base,change=()=>{},clock=Date.now,browser}){
           const raw=await frame.evaluate(readCoursePage)
           if(stopping||!started||frame.url()!==u)continue
           if(raw?.issue==='login'){login=true;continue}
+          if(['semester','empty','change'].includes(raw?.issue))courseIssue=raw.issue
           if(raw?.semester)semesters.push(raw.semester)
           const result=raw?.issue?null:courseGrid(raw,raw?.semester)
           if(result?.rows?.length>1&&add(mode,result.rows,'所选学期课表',result.warnings))continue
@@ -209,14 +207,20 @@ function educationService({base,change=()=>{},clock=Date.now,browser}){
   expires=n?Math.min(...[...pending.values()].map(r=>r.at))+30*60*1000:0
   if(login){stage='login';auto=false;direct=false;clear();note='请在学校原站登录。已导入的本机课表和成绩会保留。'}
   else if(n){stage='ready';note='读取了 '+n+' 种学习数据。请核对后保存。'+problems.join('')}
-  else{stage='empty';note='请打开课表周历、考试安排、成绩单或全校开课结果，等表格加载后再读取。'+problems.join('')}
+  else if(home&&!tables){stage='landing';note='当前在教务首页。点“同步课表、考试和成绩”可打开对应页面，或在教务窗口进入全校开课查询。'}
+  else if(courseIssue){stage=courseIssue==='empty'?'noRows':'selection';note=problems.join('')+'请在教务窗口核对学期后重新同步。'}
+  else{stage='empty';note='还没有读到可导入的行。请打开个人课表、考试安排、成绩单或全校开课结果，等表格显示后再读取。'+problems.join('')}
  }
  async function perform(mode){
   try{
     if(mode==='open'){
       started=true
       await client.open(true)
-      stage='waiting';note='请在学校原站登录，打开要同步的表格。'
+      if(!snapshots.size){
+       const atHome=client.pages().some(p=>p.frames().some(f=>landing(f.url())))
+       stage=atHome?'landing':'waiting'
+       note=atHome?'当前在教务首页。点“同步课表、考试和成绩”可打开对应页面。':'请在学校原站登录，打开要同步的表格。'
+      }else{stage='ready';note='已回到教务窗口。若更改了学期或筛选条件，请重新读取。'}
     }else if(mode==='close'){
       started=false;direct=false;auto=false;clear();await client.close();stage='closed';note='已清除待导入记录。退出学校账号请在学校页面办理。'
     }else{

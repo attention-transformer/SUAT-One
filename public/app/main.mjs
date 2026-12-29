@@ -1,4 +1,5 @@
 import {reveal} from './motion.mjs'
+import {editing,listPainted,queueReading,readingAnchor} from './reading.mjs'
 import {refreshStatus} from './source-status.mjs'
 import {hasUnread} from './mail-index.mjs'
 import {anyDraft} from './drafts.mjs'
@@ -83,6 +84,8 @@ function paint(opts={}){
   if(rt.view==='home'&&changeHomeDate())return
   if(rt.view==='study'&&changeStudyDate(opts.previousDate))return
  }
+ const restore=!opts.scroll&&readingAnchor()
+ listPainted()
  const old=document.activeElement,oldMain=$('#main')
  const field=old?.name,focus=old?.dataset?.act,key=old?.dataset?.id,fromMain=oldMain.contains(old)
  const selection=field&&typeof old.selectionStart==='number'?[old.selectionStart,old.selectionEnd]:null
@@ -103,6 +106,7 @@ function paint(opts={}){
   window.scrollTo({top:0,behavior:'instant'})
   if(nav){const c=$('[aria-current]',nav);if(c)nav.scrollLeft=c.offsetLeft-nav.offsetLeft-(nav.clientWidth-c.clientWidth)/2}
  }else if(nav)nav.scrollLeft=subScroll
+ if(restore)restore()
  if(!topModal()&&!opts.route&&fromMain){
    const el=field?$$('[name]',main).find(e=>e.name===field):focus?$$('[data-act]',main).find(e=>e.dataset.act===focus&&e.dataset.id===key):null
    if(el){el.focus({preventScroll:true});if(selection)try{el.setSelectionRange(...selection)}catch{}}
@@ -113,33 +117,26 @@ async function boot(){
  await load()
  window.addEventListener('hashchange',route)
  window.addEventListener('suat-render',e=>paint(e.detail))
- // If a message arrives during a search or a dialog, refresh the list once editing ends.
- let mailQueued=false
- const finishEdit=()=>{
-   if(!mailQueued)return
-   requestAnimationFrame(()=>{
-     if(!mailQueued||topModal()||document.activeElement?.matches('input,textarea,select'))return
-     mailQueued=false
-     if(rt.view==='inbox'&&['mail','todos'].includes(rt.tab))paint()
-   })
- }
- document.addEventListener('close',finishEdit,true)
- document.addEventListener('focusout',finishEdit)
  window.addEventListener('suat-data',e=>{
-   if(rt.ready&&e.detail!=='progress')refreshStatus()
-   if(e.detail==='sources')return
-   if(e.detail==='weather'){const box=$('#weather-chip');if(box)box.innerHTML=weatherChip();return}
-   if(e.detail==='progress'){const box=$('#progress');if(box)box.textContent=rt.feedInfo.progress+' / '+(rt.feedInfo.progressTotal||rt.feedInfo.count);return}
+   const kind=e.detail
+   if(rt.ready&&kind!=='progress')refreshStatus()
+   if(kind==='sources')return
+   if(kind==='weather'){const box=$('#weather-chip');if(box)box.innerHTML=weatherChip();return}
+   if(kind==='progress'){const box=$('#progress');if(box)box.textContent=rt.feedInfo.progress+' / '+(rt.feedInfo.progressTotal||rt.feedInfo.count);return}
    if(!rt.ready)return
-   if(['mail','connect','sync'].includes(e.detail))updateShell()
-   const editing=document.activeElement?.matches('input,textarea,select')||topModal()
-   const initial=e.detail==='connect'||e.detail==='offline'
-   if(e.detail==='shared'){if(!editing&&!['map'].includes(rt.view))paint();return}
-   const changed=e.detail==='sync'||e.detail==='mail'
-   if((e.detail==='mail'||initial)&&rt.view==='inbox')mailQueued=!!editing
+   const withdrawal=kind==='withdraw'
+   if(['mail','connect','sync','withdraw'].includes(kind))updateShell()
+   const initial=kind==='connect'||kind==='offline'
+   if(kind==='shared'){if(!editing()&&rt.view!=='map')paint();return}
+   const changed=kind==='sync'||kind==='mail'
    const active=initial&&rt.view==='campus'&&rt.tab==='bus'||['home','inbox'].includes(rt.view)||rt.view==='explore'&&['events','labs','papers'].includes(rt.tab)||rt.view==='me'&&['sources','settings'].includes(rt.tab)
-   if(!editing&&active&&(initial||changed&&!(rt.view==='explore'&&rt.tab==='papers')))paint()
-   else if(handlers.statusChanged)handlers.statusChanged()
+   const personal=rt.view==='inbox'&&['mail','todos'].includes(rt.tab)
+   if(withdrawal&&personal){paint();return}
+   if(active&&(initial||changed&&!(rt.view==='explore'&&rt.tab==='papers'))){
+    const unrelated=kind==='sync'&&personal||kind==='mail'&&!personal&&rt.view==='inbox'&&!rt.headlinesChanged
+    if(!unrelated&&!queueReading()&&!editing()){paint();return}
+   }
+   handlers.statusChanged?.()
  })
  document.addEventListener('keydown',e=>{
   if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='k'){

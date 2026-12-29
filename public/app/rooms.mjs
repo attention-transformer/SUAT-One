@@ -1,8 +1,8 @@
 import {rt,db,api,commit} from './state.mjs'
-import {guessSpot,periods} from './data.mjs'
+import {guessSpot,periods,places} from './data.mjs'
 import {today,timeNow,fullDate,shortDate,validDate,min,hhmm} from './domain.mjs'
 import {studyWindows,roomDirectory,withPersonal,matchRooms,normalizeQuery,roomSearch,placeName,unique} from './room-query.mjs'
-import {$,btn,did,check,icon,esc,row,form,select,field,options,input,note,status,dialog,hint,section,panel,ask,mapButton,worldButton,render,register,external,go} from './ui.mjs'
+import {$,btn,did,check,icon,esc,row,form,select,field,options,input,note,status,dialog,hint,section,panel,ask,mapButton,worldButton,render,register,reference,external,go} from './ui.mjs'
 import {openEvent} from './agenda.mjs'
 
 const current=()=>rt.roomHistory||withPersonal(db.rooms?.slots?.length?{...db.rooms,info:db.roomsInfo||{}}:roomDirectory,db.events)
@@ -141,8 +141,10 @@ export function roomPage(){
  const query=panel(section(timed?'按时段查教室':'查教学地点',q.block?mapButton(guessSpot(q.campus+' '+q.block)):''),queryForm(data,r)+evidence(data,r)+sourceActions(data,r),'room-find')
  const heading=timed?shortDate(q.date)+'　'+clock(q):'往期地点'
  const result=panel(section(heading,status(rows.length+' 处')),`<div class="room-list">${resultList(rows,q)}</div>`,'room-results')
- const library=panel(section('其他自习空间'),row('图书馆阅览区','常规开放时间与通知','facility','mainlib','LibraryBig')+row('主图讨论间','预约入口和使用规则','facility','rooms','Presentation'))
- return `<div class="double"><div class="stack">${query}${result}</div><aside class="stack">${sourcePanel(data,r)}${library}</aside></div>`
+ const library=panel(section('自习与讨论',reference('libBooking','link','预约主图讨论间')),
+  '<div class="mini-actions">'+btn('自习地点','studySpaces','自习','LibraryBig')+btn('书院空间','studySpaces','书院','School')+btn('讨论间规则','studySpaces','研讨','Presentation')+'</div>','room-library')
+ const covered=!!(data.slots.length&&!r.beyond&&!r.stale)
+ return `<div class="double"><div class="stack">${covered?'':library}${query}${result}</div><aside class="stack">${covered?library:''}${sourcePanel(data,r)}</aside></div>`
 }
 export function roomAnswer(text){
  const data=current(),search=roomSearch(text,data.rooms)
@@ -190,6 +192,13 @@ function quickRoom(next){
  showRooms(normalizeQuery(v,current().rooms,grid).q)
 }
 register({
+ studySpaces:group=>{
+  const list=places.filter(p=>p.evidence==='school'&&(group==='书院'?p.area.includes('书院')&&['研讨','自习','活动'].includes(p.category):
+   (group==='研讨'?['rooms','xilirooms']:['mainlib','xili','yg-水贝书屋','yg-四海书吧']).includes(p.id)))
+  const heading={自习:'找自习地点',研讨:'讨论间使用规则',书院:'书院空间与借用'}
+  const intro=group==='书院'?'按书院公布的设施收录。点开查看联系方式或登记说明，开放与余量请向书院确认。':'选择地点，查看开放时间、使用规则和官方来源。'
+  dialog(heading[group],note(intro)+list.map(p=>row(p.name,[p.area,p.hours||p.category].join(' · '),'facility',p.id,'MapPin')).join(''))
+ },
  findStudyTime:studyForm,
  hourRoom:()=>quickRoom(false),nowPeriod:()=>quickRoom(true),
  roomSource:()=>reveal($('.room-source .section'),true),
