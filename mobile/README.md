@@ -20,6 +20,12 @@ node tools/check-android.cjs --build
 
 APK 位于 `mobile/build/app/outputs/flutter-apk`。最低 Android API 24，实际可用性还取决于 Android System WebView 版本。签名包的网页使用较新的浏览器功能。测试包默认用本机安卓调试证书签名。正式上架需要应用所有者配置自己的签名、包名、版本与合规资料，见 [Flutter Android 发布说明](https://docs.flutter.dev/deployment/android)。不同证书不能直接覆盖更新同一应用，迁移前先导出个人备份。不要把签名文件、密钥、学校数据或本机配置放进源码包。
 
+## 旧版覆盖升级
+
+在项目根目录运行 `node tools/check-android.cjs --build` 验证本地 APK。开发机各自的测试签名可以不同。对外发布前还须运行 `node tools/check-android.cjs --build --upgrade`，对照上一个公开版的签名证书。如果签名不一致，应停止发包并核对构建环境。密钥只保留在原构建机上，不能纳入仓库或交付文件。
+
+发包验收还需在空设备先装上次公开 APK，保存一条演示课程，原位升级后检查版本、时间地点、重启与导出。签名一致只是必要条件。已经装有个人数据的设备请先做加密备份。
+
 ## iOS 工程
 
 在有 Xcode 的 Mac 上配置 Flutter，用 `flutter doctor -v` 检查 iOS 工具链。进入 `mobile` 后运行 `flutter pub get`，打开 `ios/Runner.xcworkspace`。有资格使用 App Groups 的开发者需给 Runner 和 Schedule 选择同一 Team，签名和 App Group 均应有效。示例配置如下。
@@ -30,13 +36,13 @@ APK 位于 `mobile/build/app/outputs/flutter-apk`。最低 Android API 24，实�
 | 组件 | 见 Schedule 的 PRODUCT_BUNDLE_IDENTIFIER，必须属于同一主应用 |
 | 共享组 | `group.dev.suatone.daily` |
 | 部署目标 | iOS 15 起 |
-| 版本 | 2.0.0，构建号 20001，保持主应用与扩展一致 |
+| 版本 | 2.0.0，构建号 20004，保持主应用与扩展一致 |
 
 更换标识时同时更新工程设置、两个 entitlements 和 Swift 中的组名。Flutter 与平台通道使用同一个字符串标识，不需要随 Bundle ID 改名。先做不带签名的编译，再用本人签名在真机测试，最后由开发者决定是否打包。
 
 ```sh
-flutter build ios --release --no-codesign --build-name=2.0.0 --build-number=20001
-flutter build ipa --release --build-name=2.0.0 --build-number=20001
+flutter build ios --release --no-codesign --build-name=2.0.0 --build-number=20004
+flutter build ipa --release --build-name=2.0.0 --build-number=20004
 ```
 
 请在设备上检查登录跳转、WebKit 文件选择、应用切到后台再回来、组件日程变更、日历确认、系统提醒和离线重启。iOS 端已核对工程引用、描述文件与共享组，尚未在 Mac 编译、签名或在 iPhone 真机验收。参阅 [Flutter iOS 发布说明](https://docs.flutter.dev/deployment/ios)。

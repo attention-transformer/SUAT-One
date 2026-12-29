@@ -94,6 +94,60 @@ assert.equal(sha(read(path.join(win,'public/one.js'))),sha(read(path.join(static
 const pkg=JSON.parse(read(path.join(src,'package.json'))),lock=JSON.parse(read(path.join(src,'package-lock.json'))).packages['']
 for(const key of ['name','version','engines','dependencies','devDependencies','optionalDependencies'])assert.deepEqual(pkg[key],lock[key],key)
 for(const f of ['README.md','DESIGN.md','PRODUCT.md','docs/使用说明.md','docs/验收说明.md','docs/维护手册.md','docs/交互索引.md','docs/Beta4优化记录.md','docs/Beta4性能样本.json','三维校园接口交接.md','tools/check-release.cjs'])assert(fs.existsSync(path.join(src,f)),f)
+// Keep the speed table verifiable from the anonymized per-interaction samples.
+function checkRecord(){
+ const at=file=>read(path.join(src,file)).toString('utf8')
+ const report=JSON.parse(at('docs/Beta4性能样本.json'))
+ const guide=at('README.md'),record=at('docs/Beta4优化记录.md')
+ assert.equal(report.format,'suat-benchmark/1')
+ assert.equal(report.summary.length,5)
+ if(pkg.version==='2.0.0-beta.4'){
+  assert.equal(report.candidateBuild,require('../server/build-id.cjs').build,'Repeat the measurements for this build')
+  assert(guide.includes(report.candidateBuild)&&record.includes(report.candidateBuild),'Update build in student guides')
+  const base='/releases/download/v'+pkg.version+'/'
+  assert(guide.includes(base+'SHA256SUMS.txt'))
+  for(const name of ['Android-arm32.apk','Android-arm64.apk','Android-x86_64.apk','Windows-x64.zip','Offline.html']){
+   assert(guide.includes(base+'SUAT-One-'+name),'Wrong student download link for '+name)
+  }
+ }
+ for(const phase of ['before','after']){
+  const timing=report.sourceTiming[phase].runs.flatMap(run=>run.startup)
+  for(const delay of [0,100,350]){
+   const rows=timing.filter(row=>row.delay===delay)
+   assert.equal(rows.length,14)
+   for(const row of rows){
+    assert.equal(row.responses.length,4)
+    assert(row.responses.every(resource=>resource.status===200))
+    assert.equal(row.received,Math.max(...row.responses.map(r=>r.end)))
+   }
+  }
+  for(const run of report.interactionCosts[phase]){
+   for(const row of run.typing)assert(row.samples.every(s=>s.trusted&&Number.isFinite(s.elapsed)))
+  }
+  for(const width of [390,1440]){
+   const rows=report.runtimeCosts.scroll[phase].flatMap(r=>r.results.filter(row=>row.size===width))
+   assert.equal(rows.length,3)
+   const n=rows.flatMap(r=>Object.values(r.scrolling)).reduce((x,y)=>x+y,0)
+   assert.equal(n,report.runtimeCosts.summary[phase].scroll[width].n)
+  }
+ }
+ for(const [i,item] of report.summary.entries()){
+  for(const phase of ['before','after']){
+   const rows=report.threeRuns[phase].map(r=>r.rows[i])
+   assert.equal(rows.length,3)
+   const samples=rows.flatMap(r=>r.samples),times=samples.map(s=>s.sync).sort((a,b)=>a-b)
+   assert(times.every(n=>Number.isFinite(n)&&n>=0))
+   assert.equal(samples.length,item[phase].n)
+   for(const q of [50,95])assert.equal(+times[Math.ceil(times.length*q/100)-1].toFixed(2),item[phase]['p'+q])
+   assert.equal(samples.filter(s=>s.lost||s.heading).length,item[phase].replaced)
+  }
+  const metrics=[item.before.p95,item.after.p95].map(v=>v.toFixed(1)+' ms')
+  const pair='| '+metrics[0]+' | **'+metrics[1]+'** |'
+  assert(record.includes(pair),'Missing performance evidence '+item.id)
+  if(pkg.version==='2.0.0-beta.4')assert(guide.includes(pair),'Update the README measurement for '+item.id)
+ }
+}
+checkRecord()
 const env={...process.env,NODE_PATH:[path.join(root,'node_modules'),process.env.NODE_PATH].filter(Boolean).join(path.delimiter)}
 invoke(['tools/build.cjs'],src,{env})
 invoke(['tools/project-index.cjs','--check'],src,{env})

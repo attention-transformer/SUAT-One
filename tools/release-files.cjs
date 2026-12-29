@@ -18,7 +18,10 @@ const screenshots=[
  "实测截图/09-来源检索.png",
  "实测截图/10-连接与同步.png",
  "实测截图/11-今日课表.png",
- "实测截图/12-表单保护.png"
+ "实测截图/12-表单保护.png",
+ "实测截图/13-深色课表.png",
+ "实测截图/14-书院空间.png",
+ "实测截图/15-草稿确认.png"
 ]
 const expected=android=>['深理日常-Windows.zip','深理日常-手机网页.zip','深理日常-离线版.html','深理日常-源码.zip',hubName+'.zip',
  ...(android?apks.map(([,name])=>name):[]),'使用说明.txt','公开来源核对表.md','验收说明.md','移动服务部署.md','2.0版本对照.md','Beta4优化记录.md',...screenshots]

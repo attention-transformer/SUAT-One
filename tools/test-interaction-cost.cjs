@@ -95,13 +95,25 @@ async function startup(ui,delay){
  await p.goto(origin+'#home',{waitUntil:'domcontentloaded'})
  await p.waitForFunction(()=>window.clientStart.ready>0)
  await p.waitForTimeout(330)
- const data=await p.evaluate(()=>({
+ // A slow source must not hide the service indicator. Measure response ends
+ // independently of that UI signal. No query strings or payloads are recorded.
+ const paths=['/api/status','/api/news','/api/mail','/api/accounts']
+ await p.waitForFunction(paths=>{
+  const got=new Set(performance.getEntriesByType('resource').map(e=>new URL(e.name).pathname))
+  return paths.every(p=>got.has(p))
+ },paths,{timeout:12000})
+ const data=await p.evaluate(paths=>({
   ...window.clientStart,
+  responses:paths.map(path=>{
+   const r=performance.getEntriesByType('resource').find(e=>new URL(e.name).pathname===path)
+   return {path,status:r.responseStatus,end:Math.round(r.responseEnd)}
+  }),
   paint:performance.getEntriesByType('paint').find(x=>x.name==='first-contentful-paint')?.startTime,
   staticBytes:performance.getEntriesByType('resource').filter(v=>!v.name.includes('/api/')).reduce((sum,v)=>sum+v.transferSize,0),
   calls:performance.getEntriesByType('resource').filter(v=>v.name.includes('/api/')&&!v.name.includes('/live')).map(v=>new URL(v.name).pathname)
- }))
- return {delay,...data,gap:data.ready-data.page}
+ }),paths)
+ assert(data.responses.every(r=>r.status===200&&r.end>0),'Incomplete initial responses')
+ return {delay,...data,gap:data.ready-data.page,received:Math.max(...data.responses.map(r=>r.end))}
 }
 
 if(process.env.ENGINE==='webkit')throw Error('Chrome is required for the memory counters')
@@ -122,6 +134,7 @@ run(async({create,browser})=>{
  const sizes=[60,600,3000,6000,10000]
  for(const n of [...sizes,...sizes.reverse()])await take(heap,n)
  for(const n of [60,3000,10000])await take(typing,n)
- for(const delay of [0,100])for(let i=0;i<7;i++)await take(startup,delay)
+ const delays=process.argv.includes('--slow-sources')?[0,100,350]:[0,100]
+ for(const delay of delays)for(let i=0;i<7;i++)await take(startup,delay)
  if(process.env.PERF_OUTPUT)fs.writeFileSync(process.env.PERF_OUTPUT,JSON.stringify(result,null,2)+'\n')
 }).catch(e=>{console.error(e);process.exitCode=1})
