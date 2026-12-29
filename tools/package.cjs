@@ -2,7 +2,7 @@
 // Distribution is based on explicit inputs. Never include testing state, exports, or the user profile.
 const path=require('node:path'),fs=require('node:fs'),assert=require('node:assert/strict')
 const {createHash}=require('node:crypto'),{zipSync}=require('fflate'),esbuild=require('esbuild')
-const {hubName,apks,expected,sourcePaths,screenshots}=require('./release-files.cjs')
+const {hubName,apks,expected,sourcePaths,screenshots,worldFiles}=require('./release-files.cjs')
 const root=path.resolve(__dirname,'..')
 process.chdir(root)
 const output=path.join(root,process.argv.includes('--candidate')?'work/candidate':process.argv.includes('--stage')?'work/rehearsal':'交付-2.0')
@@ -54,7 +54,7 @@ for(const [title,file] of [
 function notices(node=false){
  return [...noticeFiles.entries()].filter(([,r])=>node||r.kind==='web').map(([label,r])=>'=== '+label+' ===\n\n'+txt(r.file)).join('\n\n')
 }
-const files=['public/one.js','public/index.html','public/app.webmanifest',...fileList('public',/\.css$/),...fileList('public/lib',/\.js$/),...fileList('public/lib/vendor',/^(sax\.js|sax-LICENSE\.md)$/),...fileList('public/assets',/\.(png|webp|css|svg|txt)$/),...['index.html','app.js','bridge.js','styles.css','THREE-LICENSE.txt','NOTICES.txt'].map(x=>'public/world/'+x)]
+const files=['public/one.js','public/index.html','public/app.webmanifest',...fileList('public',/\.css$/),...fileList('public/lib',/\.js$/),...fileList('public/lib/vendor',/^(sax\.js|sax-LICENSE\.md)$/),...fileList('public/assets',/\.(png|webp|css|svg|txt)$/),...worldFiles]
 const common=Object.fromEntries(files.map(p=>[p.slice('public/'.length),read(p)]))
 const browserFiles={...common,'NOTICE.txt':notices(),'mobile-boot.js':read('shipping/mobile-boot.js'),'index.html':txt('public/index.html').replace('<script defer','<script defer src="./mobile-boot.js"></script>\n<script defer')}
 function buildMobileAssets(){

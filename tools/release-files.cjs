@@ -1,6 +1,8 @@
 'use strict'
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict')
 const hubName='深理日常-移动服务'
+// Local scene previews can coexist with the app. Hash and distribute only this list.
+const worldFiles=['index.html','app.js','bridge.js','styles.css','THREE-LICENSE.txt','NOTICES.txt'].map(x=>'public/world/'+x)
 const apks=[
  ['arm64-v8a','深理日常-安卓-64位.apk'],
  ['armeabi-v7a','深理日常-安卓-32位.apk'],
@@ -50,5 +52,5 @@ function sourcePaths(root=process.cwd()){
  for(const file of files)assert(!file.includes('..')&&fs.lstatSync(path.resolve(root,'mobile',file)).isFile(),file)
  return files.map(p=>'mobile/'+p).sort()
 }
-module.exports={apks,expected,hubName,sourcePaths,screenshots}
+module.exports={apks,expected,hubName,sourcePaths,screenshots,worldFiles}
 

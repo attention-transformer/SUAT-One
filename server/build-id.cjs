@@ -5,13 +5,14 @@ const {version}=require('../package.json')
 function sourceId(){
  const fs=require('node:fs'),path=require('node:path'),digest=require('node:crypto').createHash('sha256')
  const root=path.join(__dirname,'..')
- const mobile=require('../tools/release-files.cjs').sourcePaths(root).filter(p=>
+ const {sourcePaths,worldFiles}=require('../tools/release-files.cjs')
+ const mobile=sourcePaths(root).filter(p=>
   /^mobile\/(?:lib|web|android\/app|ios\/(?:Runner[/.]|Schedule\/))/.test(p)||/^mobile\/pubspec\.(?:yaml|lock)$/.test(p))
  const entries=['package.json','package-lock.json','tools/build.cjs','tools/package.cjs',
-  'public/index.html','public/app.webmanifest',...mobile]
+  'public/index.html','public/app.webmanifest',...mobile,...worldFiles]
  for(const [folder,pattern] of [
   ['public',/\.css$/],['public/app',/\.mjs$/],['public/lib',/\.js$/],['public/lib/vendor',/^sax\.js$/],
-  ['public/data',/\.json$/],['public/assets',/\.(css|json|svg|png|webp)$/],['public/world',/\.(html|css|js)$/],
+  ['public/data',/\.json$/],['public/assets',/\.(css|json|svg|png|webp)$/],
   ['server',/\.cjs$/],['shipping',/\.(js|cmd)$/],
  ]){
   for(const name of fs.readdirSync(path.join(root,folder)).sort())if(pattern.test(name))entries.push(folder+'/'+name)
