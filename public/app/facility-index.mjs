@@ -6,7 +6,6 @@ const library='天玑 3 号楼 · 图书馆'
 const sportsGuide='用学校账号登录体适能，在校内场馆列表核对可选场次、入场及取消规则。'
 const sports={sports:true,guide:sportsGuide,checked,access:'以本校体适能页面或场馆当期通知为准'}
 const exact='楼号据学生手册，出发前以预约回执为准。'
-const main={campus:'光明主校区'}
 const entrance='主要面向本校师生，入馆及借阅资格按图书馆规定核对'
 const meeting='供短时会议、讨论和面试，个人自习请到阅览区'
 const desk='主图服务台'

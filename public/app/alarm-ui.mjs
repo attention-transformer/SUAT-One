@@ -1,6 +1,6 @@
 import {db,rt,api,updateProfile,onDevice} from './state.mjs'
 import {eventStart,when} from './domain.mjs'
-import {btn,note,hint,dialog,ask,close,toast,register,render,section,status,esc} from './ui.mjs'
+import {btn,note,hint,dialog,ask,close,toast,register,render,section,status} from './ui.mjs'
 // Deliberately outside the portable profile. Another browser cannot inherit this opt-in.
 const marker='suat-one.alarm.browser'
 function device(){

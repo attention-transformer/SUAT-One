@@ -5,7 +5,7 @@ import {hubBoards,hubArrival} from './sync-manager.mjs'
 import {busLines} from './data.mjs'
 import {db,rt,api,save,onDevice} from './state.mjs'
 import {cst} from './domain.mjs'
-import {$,esc,icon,btn,note,select,hint,status,panel,section,reference,external,register,toast,render,topModal} from './ui.mjs'
+import {$,esc,icon,btn,note,select,hint,external,register,toast,render,topModal} from './ui.mjs'
 
 const allowed=new Set(busLines[0].stops)
 export const preferredStop=()=>allowed.has(rt.boardAt)?rt.boardAt:allowed.has(db.profile.busStop)?db.profile.busStop:'瑶光区'

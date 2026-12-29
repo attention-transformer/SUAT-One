@@ -1,5 +1,5 @@
 import ICAL from 'ical.js'
-import {cleanEvent,cst,grade,id,validTime,validDate,plus,offset,today,pad} from './domain.mjs'
+import {cleanEvent,cst,grade,id,validTime,validDate,plus,today,pad} from './domain.mjs'
 import {kinds,periods} from './data.mjs'
 function dateCell(v){
  const s=String(v??'').trim()

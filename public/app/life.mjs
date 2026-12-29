@@ -1,9 +1,9 @@
 import {removeRecord} from './removal.mjs'
 import './dorm-ui.mjs'
 import {rt,db,commit,updateProfile} from './state.mjs'
-import {places,placeById,services,refs,matches} from './data.mjs'
-import {id,today,timeNow,plus,fullDate,shortDate,eventSort,eventEnd,relative,validDate,offset} from './domain.mjs'
-import {$,$$,esc,icon,btn,ib,href,more,did,blank,dialog,topModal,close,ask,toast,copy,section,panel,note,hint,row,reference,external,refsList,register,render,go,status,picks,form,field,input,area,select,check,search,download,submit,eventRow,emit} from './ui.mjs'
+import {placeById} from './data.mjs'
+import {id,today,shortDate,eventSort,eventEnd,validDate} from './domain.mjs'
+import {$,$$,esc,btn,href,more,blank,dialog,topModal,close,toast,section,panel,note,row,register,render,form,field,input,area,select,download,eventRow} from './ui.mjs'
 import {openEvent} from './agenda.mjs'
 import {csv} from './imports.mjs'
 const kinds=['三餐','零食与饮品','水电','出行','学习','日用','运动','医疗','娱乐','补贴','其他']

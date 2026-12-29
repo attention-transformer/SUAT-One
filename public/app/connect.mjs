@@ -1,8 +1,8 @@
 import {readingSource,isOriginal,publicKey} from './mp-issues.mjs'
 import accounts from '../data/accounts.json' with {type:'json'}
-import {rt,db,api,refresh} from './state.mjs'
-import {when,shortDate} from './domain.mjs'
-import {$,$$,btn,ib,icon,esc,row,go,emit,section,hint,external,dialog,note,copy,toast,ask,panel,register,status} from './ui.mjs'
+import {rt,api,refresh} from './state.mjs'
+import {when} from './domain.mjs'
+import {$,$$,btn,ib,icon,esc,row,go,section,hint,external,dialog,note,copy,toast,ask,register,status} from './ui.mjs'
 const school='https://jw.suat-sz.edu.cn/student/for-std/course-table'
 const sources='https://github.com/kale2222/suat-handbook/blob/main/scripts/briefing/sources.json'
 const label={courses:'个人课表',exams:'考试安排',grades:'成绩单',rooms:'全校开课'}

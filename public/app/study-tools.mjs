@@ -1,8 +1,8 @@
 import {removeRecord} from './removal.mjs'
 import {db,rt,commit} from './state.mjs'
-import {refs,campus,flat} from './data.mjs'
-import {today,validDate,fullDate,when,offset,regression,stats,id} from './domain.mjs'
-import {$,$$,esc,icon,btn,ib,href,more,did,blank,dialog,close,toast,ask,section,panel,note,hint,row,reference,external,refsList,register,render,go,status,picks,star,form,field,input,area,select,check,search,download,submit,showError,emit} from './ui.mjs'
+import {refs} from './data.mjs'
+import {today,regression,stats,id} from './domain.mjs'
+import {$,esc,btn,ib,href,blank,dialog,close,toast,section,panel,note,hint,row,reference,refsList,register,render,picks,form,field,input,area,select,check,download,emit} from './ui.mjs'
 import {csv} from './imports.mjs'
 import {openEvent} from './agenda.mjs'
 const tracks=[

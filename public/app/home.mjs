@@ -2,9 +2,9 @@ import {reveal} from './motion.mjs'
 import {followsItem,newsDate} from './news-focus.mjs'
 import {readingSource} from './mp-issues.mjs'
 import {db,rt,save,updateProfile,loadWeather,mark} from './state.mjs'
-import {map,refs,flat,building,spotById,photoIds,places,guessSpot} from './data.mjs'
-import {today,shortDate,fullDate,weekday,relative,when,timeNow,eventStart,eventEnd,eventSort,eventTime,scheduleOn,offset,plus,min} from './domain.mjs'
-import {$,$$,esc,icon,asset,btn,ib,href,more,did,blank,dialog,close,toast,section,panel,note,hint,row,reference,external,refsList,mapButton,worldButton,register,render,go,eventRow,week,chooseDay,dayPager,status,picks,star,form,field,check} from './ui.mjs'
+import {refs,places,guessSpot} from './data.mjs'
+import {today,shortDate,fullDate,weekday,relative,timeNow,eventEnd,eventSort,scheduleOn} from './domain.mjs'
+import {$,$$,esc,icon,asset,btn,ib,href,more,did,blank,dialog,close,toast,section,panel,note,hint,row,reference,external,mapButton,worldButton,register,render,eventRow,week,chooseDay,dayPager,picks,star,form,check} from './ui.mjs'
 import {addBtn,importBtn,openEvent} from './agenda.mjs'
 export function weatherLabel(code){
  if(code===0)return ['Sun','晴']

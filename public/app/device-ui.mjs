@@ -1,5 +1,5 @@
 import QRCode from 'qrcode'
-import {db,rt,commit} from './state.mjs'
+import {db,commit} from './state.mjs'
 import {today,when,eventTime} from './domain.mjs'
 import {deviceLink,linkAvailable,maxDirect} from './device-link.mjs'
 import {imageCode} from './qr-read.mjs'

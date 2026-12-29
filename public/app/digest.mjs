@@ -1,7 +1,7 @@
-import {rt,db,save,mark} from './state.mjs'
-import {campus,refs,matches} from './data.mjs'
-import {today,weekStart,relative,shortDate,fullDate,validDate,plus,when} from './domain.mjs'
-import {$,$$,esc,btn,ib,href,icon,section,status,panel,search,field,form,input,check,select,blank,row,reference,external,dialog,topModal,close,closeAll,did,go,emit,ask,toast,star,register,render,picks,note,hint,safeURL,more,copy,download} from './ui.mjs'
+import {rt} from './state.mjs'
+import './data.mjs'
+import {today,weekStart,shortDate,fullDate,validDate,plus,when} from './domain.mjs'
+import {$,esc,btn,ib,icon,section,status,input,check,select,blank,dialog,did,register,picks,note,copy,download} from './ui.mjs'
 import {headline,interested} from './home.mjs'
 import {articleDay,issues} from './mp-issues.mjs'
 const dayFor=(n,mode)=>mode==='举办日期'?n.event:mode==='公众号收录'?articleDay(n):n.date

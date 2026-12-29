@@ -1,7 +1,7 @@
 import {inspectMail} from './backup.mjs'
 import {db,rt,commit,updateProfile,checkpoint,api,refresh} from './state.mjs'
 import {when} from './domain.mjs'
-import {$,esc,btn,dialog,close,toast,ask,section,note,hint,register,render,status,emit} from './ui.mjs'
+import {$,esc,btn,dialog,close,toast,note,hint,register,render,status,emit} from './ui.mjs'
 export const watcher={handle:null,seen:new Map(),since:0,checked:0,imported:0,problems:0,skipped:0,pending:0,checking:false,message:'',token:0}
 const supported=typeof window.showDirectoryPicker==='function'
 export function directoryText(){

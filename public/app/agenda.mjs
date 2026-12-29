@@ -4,9 +4,9 @@ import {swipeWeeks} from './week-swipe.mjs'
 import {editSafely,applyAction,undoEvent} from './event-editor.mjs'
 import {db,rt,save,updateProfile,commit,checkpoint} from './state.mjs'
 import {kinds,spotById,landmarks,guessSpot,building,colors,periods} from './data.mjs'
-import {today,timeNow,hhmm,plus,validDate,validTime,shortDate,fullDate,weekStart,weekday,dayIndex,relative,id,cleanEvent,offset,eventTime,eventSort,scheduleOn,eventStart,eventEnd,hasOverlap,overlapping,duplicateKey,repeated,previewImport,min,freeTime} from './domain.mjs'
-import {$,$$,esc,attr,icon,btn,ib,href,more,did,blank,dialog,topModal,close,ask,toast,download,submit,form,field,input,area,select,check,reference,external,section,subnav,panel,note,hint,row,titlebar,mapButton,worldButton,render,go,emit,register,mount,eventRow,week,chooseDay,dayPager,status,picks} from './ui.mjs'
-import {toICS,csv} from './imports.mjs'
+import {today,hhmm,plus,validDate,validTime,shortDate,fullDate,weekStart,weekday,dayIndex,id,cleanEvent,offset,eventTime,eventSort,scheduleOn,eventEnd,overlapping,repeated,previewImport,min,freeTime} from './domain.mjs'
+import {$,$$,esc,btn,ib,did,blank,dialog,topModal,close,ask,toast,download,form,field,input,area,select,check,reference,external,section,subnav,panel,note,hint,row,titlebar,mapButton,worldButton,render,emit,register,mount,eventRow,week,chooseDay,dayPager,status,picks} from './ui.mjs'
+import {toICS} from './imports.mjs'
 export const tabs=[['agenda','日程'],['week','周课表'],['exams','考试'],['grades','成绩与绩点'],['rooms','教室与自习'],['planner','培养与转专业'],['tools','学习工具']]
 export const addBtn=(name='新建日程',kind='',cls='btn primary')=>btn(name,'new',kind,'Plus',cls)
 export const importBtn=(name='导入课表',mode='课程',cls='btn')=>btn(name,'import',mode,'FileUp',cls)

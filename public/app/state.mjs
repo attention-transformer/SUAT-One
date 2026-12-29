@@ -1,5 +1,5 @@
 import {createStorage} from './storage.mjs'
-import {today,cst} from './domain.mjs'
+import {today} from './domain.mjs'
 import {campus,periods,bibliography} from './data.mjs'
 import {publicKey,accountArticles} from './mp-issues.mjs'
 import seedMP from '../data/mp-headlines.json' with {type:'json'}
